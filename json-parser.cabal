@@ -41,11 +41,11 @@ library
     Internal.Printer
 
   build-depends:
-    base ^>=4.20,
-    bytestring ^>=0.12,
-    megaparsec ^>=9.7,
-    scientific ^>=0.3,
-    text ^>=2.1
+    base,
+    bytestring,
+    megaparsec,
+    scientific,
+    text
 
 test-suite tests
   default-language: Haskell2010
@@ -69,6 +69,3 @@ test-suite tests
     json-parser,
     megaparsec,
     text
-
-  build-tool-depends:
-    hspec-discover:hspec-discover

@@ -1,0 +1,16 @@
+--
+-- The single package in this repo.
+--
+packages: .
+
+--
+-- Only use packages from GHC's package database (provided by Nix).
+-- Never fetch from Hackage.
+--
+active-repositories: :none
+
+--
+-- In generated docs, link dependency types to Hackage instead of
+-- local /nix/store paths, so the links work when the docs are published.
+--
+haddock-html-location: https://hackage.haskell.org/package/$pkg-$version/docs
