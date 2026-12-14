@@ -1,10 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Test.Internal.PrinterSpec (spec) where
+module Json.Internal.PrinterSpec (spec) where
 
 import qualified Data.Text.Lazy as T
 import qualified Data.Text.Lazy.Builder as TB
-import qualified Internal.Printer as P
+import qualified Json.Internal.Printer as P
 
 import Data.Foldable (for_)
 import Data.Text.Lazy (Text)

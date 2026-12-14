@@ -36,9 +36,9 @@ library
     --
     -- These internal modules are exposed so I can test their implementation details.
     --
-    Internal.Printer
     Json.Internal.Json
     Json.Internal.Parser
+    Json.Internal.Printer
 
   build-depends:
     base,
@@ -57,7 +57,7 @@ test-suite tests
 
   other-modules:
     Json.Internal.ParserSpec
-    Test.Internal.PrinterSpec
+    Json.Internal.PrinterSpec
 
   build-depends:
     base,

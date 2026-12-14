@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | For internal use only.
-module Internal.Printer (pretty) where
+module Json.Internal.Printer (pretty) where
 
 import qualified Data.Text.Lazy as T
 import qualified Data.Text.Lazy.Builder as TB

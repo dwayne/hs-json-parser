@@ -47,8 +47,8 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.Text.IO.Utf8 as T8
 import qualified Data.Text.Lazy.Builder as TB
 import qualified Data.Text.Read as TR
-import qualified Internal.Printer as Printer
 import qualified Json.Internal.Parser as P
+import qualified Json.Internal.Printer as Printer
 import qualified Text.Megaparsec as Megaparsec
 
 import Data.Bifunctor (first)
