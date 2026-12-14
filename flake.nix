@@ -2,13 +2,17 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-utils-src = { url = "github:dwayne/nix-utils"; flake = false; };
+    hs-parser = {
+      url = "git+ssh://git@github.com/dwayne/hs-parser.git?rev=001b809ac9f4453bb432de416dfa8d80b17be978";
+      flake = false;
+    };
     json-test-suite = {
       url = "github:nst/JSONTestSuite";
       flake = false;
     };
   };
 
-  outputs = { self, nixpkgs, nix-utils-src, json-test-suite }:
+  outputs = { self, nixpkgs, nix-utils-src, hs-parser, json-test-suite }:
     let
       lib = nixpkgs.lib;
       nixUtils = import nix-utils-src lib;
@@ -19,12 +23,13 @@
 
         hsPkgs = pkgs.haskell.packages.ghc912.extend (final: _: {
           json-parser = final.callCabal2nix "json-parser" ./. {};
+          parser = final.callCabal2nix "parser" hs-parser {};
         });
       in
       {
         devShells.default = hsPkgs.shellFor {
           name = "hs-json-parser";
-          packages = p: [ p.json-parser ];
+          packages = p: [ p.json-parser p.parser ];
           withHoogle = true;
 
           nativeBuildInputs = [

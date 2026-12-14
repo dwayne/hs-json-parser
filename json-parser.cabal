@@ -38,12 +38,14 @@ library
     --
     Json.Internal.Json
     Json.Internal.Parser
+    Json.Internal.Parser2
     Json.Internal.Printer
 
   build-depends:
     base,
     bytestring,
     megaparsec,
+    parser,
     scientific,
     text
 
