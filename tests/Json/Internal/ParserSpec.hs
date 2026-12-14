@@ -1,10 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Test.Internal.ParserSpec (spec) where
+module Json.Internal.ParserSpec (spec) where
 
 import qualified Data.ByteString as BS
 import qualified Data.Text.Encoding as TE
-import qualified Internal.Parser as P
+import qualified Json.Internal.Parser as P
 
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sortOn)
 import Data.Text (Text)

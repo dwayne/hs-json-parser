@@ -36,9 +36,9 @@ library
     --
     -- These internal modules are exposed so I can test their implementation details.
     --
-    Internal.Parser
     Internal.Printer
     Json.Internal.Json
+    Json.Internal.Parser
 
   build-depends:
     base,
@@ -56,7 +56,7 @@ test-suite tests
   ghc-options: -Wall
 
   other-modules:
-    Test.Internal.ParserSpec
+    Json.Internal.ParserSpec
     Test.Internal.PrinterSpec
 
   build-depends:

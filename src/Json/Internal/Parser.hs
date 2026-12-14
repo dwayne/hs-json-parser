@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | For internal use only.
-module Internal.Parser
+module Json.Internal.Parser
     ( Parser, Error
     , json, value
     , null, false, true, boolean
