@@ -33,7 +33,7 @@
         "type": "github"
       }
     },
-    "nix-utils-src": {
+    "nix-utils": {
       "flake": false,
       "locked": {
         "lastModified": 1793118961,
@@ -69,7 +69,7 @@
       "inputs": {
         "hs-parser": "hs-parser",
         "json-test-suite": "json-test-suite",
-        "nix-utils-src": "nix-utils-src",
+        "nix-utils": "nix-utils",
         "nixpkgs": "nixpkgs"
       }
     }
