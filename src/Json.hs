@@ -59,7 +59,7 @@ import Data.Text (Text)
 import Data.Text.Encoding.Error (UnicodeException)
 import Data.Text.Lazy (toStrict)
 import Data.Void (Void)
-import Internal.Json
+import Json.Internal.Json
 import Prelude hiding (fromIntegral)
 import Text.Megaparsec (ParseErrorBundle)
 

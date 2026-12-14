@@ -9,7 +9,7 @@ import qualified Internal.Parser as P
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sortOn)
 import Data.Text (Text)
 import Data.Text.Encoding.Error (UnicodeException)
-import Internal.Json
+import Json.Internal.Json
 import System.Directory (listDirectory)
 import System.Environment (lookupEnv)
 import System.FilePath ((</>))

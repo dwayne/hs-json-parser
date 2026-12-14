@@ -36,9 +36,9 @@ library
     --
     -- These internal modules are exposed so I can test their implementation details.
     --
-    Internal.Json
     Internal.Parser
     Internal.Printer
+    Json.Internal.Json
 
   build-depends:
     base,

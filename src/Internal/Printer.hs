@@ -12,7 +12,7 @@ import Data.List (intersperse)
 import Data.Text (StrictText)
 import Data.Text.Lazy (Text)
 import Data.Text.Lazy.Builder (Builder)
-import Internal.Json
+import Json.Internal.Json
 import Numeric (showHex)
 
 

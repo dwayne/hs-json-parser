@@ -21,7 +21,7 @@ import Control.Applicative ((<|>), empty)
 import Control.Monad (void)
 import Data.Text (Text)
 import Data.Void (Void)
-import Internal.Json
+import Json.Internal.Json
 import Prelude hiding (null)
 import Text.Megaparsec
   ( (<?>)

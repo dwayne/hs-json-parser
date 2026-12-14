@@ -8,7 +8,7 @@ import qualified Internal.Printer as P
 
 import Data.Foldable (for_)
 import Data.Text.Lazy (Text)
-import Internal.Json
+import Json.Internal.Json
 import Test.Hspec
 
 
