@@ -167,7 +167,7 @@ lexeme :: Parser a -> Parser a
 lexeme p =
   P.succeed id
     |= p
-    |. spaces
+    |. ws
 
 
 getChompedString :: Parser a -> Parser Text
@@ -175,8 +175,16 @@ getChompedString =
   P.map T.copy . P.getChompedString
 
 
-spaces :: Parser ()
-spaces =
+ws :: Parser ()
+ws =
+  --
+  -- ws = *(
+  --   %x20 / ; Space
+  --   %x09 / ; Horizontal tab
+  --   %x0A / ; Line feed or New line
+  --   %x0D   ; Carriage return
+  -- )
+  --
   P.chompWhile isSpace
 
 
