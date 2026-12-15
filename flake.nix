@@ -21,7 +21,11 @@
       let
         pkgs = nixpkgs.legacyPackages.${system};
 
-        hsPkgs = pkgs.haskell.packages.ghc912.extend (final: _: {
+        hsPkgs = pkgs.haskell.packages.ghc912.extend (final: prev: {
+          hoogle = import ./nix/hoogle.nix {
+            inherit (pkgs) haskell;
+            inherit (prev) hoogle;
+          };
           json-parser = final.callCabal2nix "json-parser" ./. {};
           parser = final.callCabal2nix "parser" hs-parser {};
         });
@@ -29,7 +33,7 @@
       {
         devShells.default = hsPkgs.shellFor {
           name = "hs-json-parser";
-          packages = p: [ p.json-parser p.parser ];
+          packages = p: [ p.json-parser ];
           withHoogle = true;
 
           nativeBuildInputs = [
