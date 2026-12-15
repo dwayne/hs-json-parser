@@ -14,6 +14,7 @@ spec :: Spec
 spec =
   describe "Json.Internal.Parser2" $ do
     nullSpec
+    falseSpec
 
 
 nullSpec :: Spec
@@ -28,6 +29,20 @@ nullSpec =
 
     it "consumes trailing spaces" $
       run P.null "null " `shouldBe` Right Null
+
+
+falseSpec :: Spec
+falseSpec =
+  describe "false" $ do
+    it "parses \"false\"" $ do
+      run P.false "false" `shouldBe` Right False
+
+      run P.false "FALSE" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "false"))
+      run P.false "False" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "false"))
+      run P.false "falsey" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "false"))
+
+    it "consumes trailing spaces" $ do
+      run P.false "false " `shouldBe` Right False
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd Context Problem]
