@@ -2,7 +2,7 @@
 
 module Json.Internal.Parser2
   ( Parser, Context(..), Problem(..)
-  , null, false, true
+  , null, false, true, boolean
   ) where
 
 import qualified Parser.Advanced as P
@@ -10,7 +10,7 @@ import qualified Parser.Advanced as P
 import Data.Char (isAlphaNum)
 import Data.Text (Text)
 import Json.Internal.Json
-import Parser.Advanced ((|=), (|.))
+import Parser.Advanced ((|=), (|.), orElse)
 import Prelude hiding (null)
 
 
@@ -24,6 +24,7 @@ data Context
 
 data Problem
   = ExpectedKeyword Text
+  | ExpectedEnd
   deriving (Eq, Show)
 
 
@@ -46,6 +47,10 @@ false =
 true :: Parser Bool
 true =
   P.succeed True |. keyword "true"
+
+
+boolean :: Parser Bool
+boolean = false `orElse` true
 
 
 
