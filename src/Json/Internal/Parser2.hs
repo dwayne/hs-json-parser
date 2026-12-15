@@ -28,8 +28,6 @@ data Problem
   deriving (Eq, Show)
 
 
--- TODO: Parser literals.
-
 
 -- Literals
 
