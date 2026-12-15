@@ -2,7 +2,7 @@
 
 module Json.Internal.Parser2
   ( Parser, Context(..), Problem(..)
-  , null, false
+  , null, false, true
   ) where
 
 import qualified Parser.Advanced as P
@@ -41,6 +41,11 @@ null =
 false :: Parser Bool
 false =
   P.succeed False |. keyword "false"
+
+
+true :: Parser Bool
+true =
+  P.succeed True |. keyword "true"
 
 
 
