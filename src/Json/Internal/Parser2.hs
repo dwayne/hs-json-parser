@@ -39,17 +39,17 @@ data Problem
 
 null :: Parser Json
 null =
-  P.succeed Null |. keyword "null"
+  succeed Null |. keyword "null"
 
 
 false :: Parser Bool
 false =
-  P.succeed False |. keyword "false"
+  succeed False |. keyword "false"
 
 
 true :: Parser Bool
 true =
-  P.succeed True |. keyword "true"
+  succeed True |. keyword "true"
 
 
 boolean :: Parser Bool
@@ -165,7 +165,7 @@ keyword t =
 
 lexeme :: Parser a -> Parser a
 lexeme p =
-  P.succeed id
+  succeed id
     |= p
     |. ws
 
