@@ -1,21 +1,10 @@
 --
--- The single package in this repo.
+-- The packages in this repo.
 --
 packages: .
 
 --
--- Only use packages from GHC's package database (provided by Nix).
 -- Never fetch from Hackage.
+-- Dependencies come from GHC's package database (provided by Nix).
 --
 active-repositories: :none
-
---
--- In generated docs, link dependency types to Hackage instead of
--- local /nix/store paths, so the links work when the docs are published.
---
-haddock-html-location: https://hackage.haskell.org/package/$pkg-$version/docs
-
-source-repository-package
-  type: git
-  location: ssh+git://git@github.com/dwayne/hs-parser.git
-  tag: 001b809ac9f4453bb432de416dfa8d80b17be978
