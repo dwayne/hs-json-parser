@@ -1,10 +1,67 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module Json.Internal.Parser2
-  ( Parser
+  ( Parser, Context(..), Problem(..)
+  , null
   ) where
 
 import qualified Parser.Advanced as P
 
-import Data.Void (Void)
+import Data.Char (isAlphaNum)
+import Data.Text (Text)
+import Json.Internal.Json
+import Parser.Advanced ((|=), (|.))
+import Prelude hiding (null)
 
 
-type Parser a = P.Parser Void Void a
+type Parser a = P.Parser Context Problem a
+
+
+data Context
+  = Context
+  deriving (Eq, Show)
+
+
+data Problem
+  = ExpectedKeyword Text
+  deriving (Eq, Show)
+
+
+-- TODO: Parser literals.
+
+
+-- Literals
+
+
+null :: Parser Json
+null =
+  P.succeed Null |. keyword "null"
+
+
+
+-- Helpers
+
+
+keyword :: Text -> Parser ()
+keyword t =
+  lexeme $ P.keyword isAlphaNum (P.Token t (ExpectedKeyword t))
+
+
+lexeme :: Parser a -> Parser a
+lexeme p =
+  P.succeed id
+    |= p
+    |. spaces
+
+
+spaces :: Parser ()
+spaces =
+  P.chompWhile isSpace
+
+
+isSpace :: Char -> Bool
+isSpace ch =
+     ch == '\x20'
+  || ch == '\x09'
+  || ch == '\x0A'
+  || ch == '\x0D'

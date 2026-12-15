@@ -59,6 +59,7 @@ test-suite tests
 
   other-modules:
     Json.Internal.ParserSpec
+    Json.Internal.Parser2Spec
     Json.Internal.PrinterSpec
 
   build-depends:
@@ -70,4 +71,5 @@ test-suite tests
     hspec-megaparsec,
     json-parser,
     megaparsec,
+    parser,
     text
