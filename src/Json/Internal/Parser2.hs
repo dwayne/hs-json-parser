@@ -9,10 +9,11 @@ module Json.Internal.Parser2
 import qualified Data.Text as T
 import qualified Parser.Advanced as P
 
+import Control.Applicative ((<|>))
 import Data.Char (isAlphaNum, isDigit)
 import Data.Text (Text)
 import Json.Internal.Json
-import Parser.Advanced ((|>), (|=), (|.), orElse, succeed)
+import Parser.Advanced ((|>), (|=), (|.), succeed)
 import Prelude hiding (null)
 
 
@@ -53,7 +54,7 @@ true =
 
 
 boolean :: Parser Bool
-boolean = false `orElse` true
+boolean = false <|> true
 
 
 
@@ -86,10 +87,10 @@ number =
     |> lexeme
   where
     leadingSign :: Parser Sign
-    leadingSign = minus `orElse` succeed Plus
+    leadingSign = minus <|> succeed Plus
 
     naturalNumber :: Parser Text
-    naturalNumber = zero `orElse` positiveNumber
+    naturalNumber = zero <|> positiveNumber
 
     zero :: Parser Text
     zero = getChompedString (token "0")
@@ -132,7 +133,7 @@ number =
       P.chompIf (ExpectedToken "e | E") (\ch -> ch == 'e' || ch == 'E')
 
     exponentSign :: Parser Sign
-    exponentSign = minus `orElse` (plus `orElse` succeed Plus)
+    exponentSign = minus <|> plus <|> succeed Plus
 
     minus :: Parser Sign
     minus = succeed Minus |. symbol "-"
