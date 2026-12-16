@@ -25,7 +25,7 @@ type Parser a = P.Parser Void Problem a
 data Problem
   = ExpectedToken Text
   | ExpectedSymbol Text
-  | ExpectedKeyword Text
+  | ExpectedLiteral Text
   | ExpectedDigit
   | ExpectedOpenQuotationMark
   | ExpectedCloseQuotationMark
@@ -42,18 +42,15 @@ data Problem
 
 
 null :: Parser Json
-null =
-  succeed Null |. keyword_ "null"
+null = Null <$ literal "null"
 
 
 false :: Parser Bool
-false =
-  succeed False |. keyword_ "false"
+false = False <$ literal "false"
 
 
 true :: Parser Bool
-true =
-  succeed True |. keyword_ "true"
+true = True <$ literal "true"
 
 
 boolean :: Parser Bool
@@ -317,9 +314,9 @@ symbol :: Text -> Parser ()
 symbol t = P.symbol (P.Token t (ExpectedSymbol t))
 
 
-keyword_ :: Text -> Parser ()
-keyword_ t =
-  lexeme $ P.keyword Char.isAlphaNum (P.Token t (ExpectedKeyword t))
+literal :: Text -> Parser ()
+literal t =
+  lexeme $ P.keyword Char.isAlphaNum (P.Token t (ExpectedLiteral t))
 
 
 lexeme :: Parser a -> Parser a

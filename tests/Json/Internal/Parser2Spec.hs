@@ -28,9 +28,9 @@ nullSpec =
     it "parses \"null\"" $ do
       runTillEnd P.null "null" `shouldBe` Right Null
 
-      runTillEnd P.null "NULL" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "null"))
-      runTillEnd P.null "Null" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "null"))
-      runTillEnd P.null "nullish" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "null"))
+      runTillEnd P.null "NULL" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "null"))
+      runTillEnd P.null "Null" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "null"))
+      runTillEnd P.null "nullish" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "null"))
 
     it "consumes trailing spaces" $
       runTillEnd P.null "null " `shouldBe` Right Null
@@ -42,9 +42,9 @@ falseSpec =
     it "parses \"false\"" $ do
       runTillEnd P.false "false" `shouldBe` Right False
 
-      runTillEnd P.false "FALSE" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "false"))
-      runTillEnd P.false "False" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "false"))
-      runTillEnd P.false "falsey" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "false"))
+      runTillEnd P.false "FALSE" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "false"))
+      runTillEnd P.false "False" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "false"))
+      runTillEnd P.false "falsey" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "false"))
 
     it "consumes trailing spaces" $ do
       runTillEnd P.false "false " `shouldBe` Right False
@@ -56,9 +56,9 @@ trueSpec =
     it "parses \"true\"" $ do
       runTillEnd P.true "true" `shouldBe` Right True
 
-      runTillEnd P.true "TRUE" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "true"))
-      runTillEnd P.true "True" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "true"))
-      runTillEnd P.true "trueish" `shouldBe` Left (deadEnd 1 1 (ExpectedKeyword "true"))
+      runTillEnd P.true "TRUE" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "true"))
+      runTillEnd P.true "True" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "true"))
+      runTillEnd P.true "trueish" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "true"))
 
     it "consumes trailing spaces" $ do
       runTillEnd P.true "true " `shouldBe` Right True
