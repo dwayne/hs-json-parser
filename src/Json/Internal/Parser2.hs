@@ -136,10 +136,10 @@ number =
     exponentSign = minus <|> plus <|> succeed Plus
 
     minus :: Parser Sign
-    minus = succeed Minus |. symbol "-"
+    minus = Minus <$ symbol "-"
 
     plus :: Parser Sign
-    plus = succeed Plus |. symbol "+"
+    plus = Plus <$ symbol "+"
 
     oneOrMoreDigits :: Parser ()
     oneOrMoreDigits = P.chompOneOrMore ExpectedDigit Char.isDigit
