@@ -42,15 +42,15 @@ data Problem
 
 
 null :: Parser Json
-null = Null <$ literal "null"
+null = Null <$ lexeme (literal "null")
 
 
 false :: Parser Bool
-false = False <$ literal "false"
+false = False <$ lexeme (literal "false")
 
 
 true :: Parser Bool
-true = True <$ literal "true"
+true = True <$ lexeme (literal "true")
 
 
 boolean :: Parser Bool
@@ -308,8 +308,7 @@ symbol t = P.symbol (P.Token t (ExpectedSymbol t))
 
 
 literal :: Text -> Parser ()
-literal t =
-  lexeme $ P.keyword Char.isAlphaNum (P.Token t (ExpectedLiteral t))
+literal t = P.keyword Char.isAlphaNum (P.Token t (ExpectedLiteral t))
 
 
 lexeme :: Parser a -> Parser a
