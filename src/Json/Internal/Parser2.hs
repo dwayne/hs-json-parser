@@ -12,7 +12,6 @@ import qualified Data.Text as T
 import qualified Parser.Advanced as P
 
 import Control.Monad ((<$!>))
-import Data.Char (isAlphaNum, isDigit)
 import Data.Text (Text)
 import Data.Void (Void)
 import Json.Internal.Json
@@ -110,10 +109,10 @@ number =
     oneToNine = P.chompWhile isNonZeroDigit
 
     isNonZeroDigit :: Char -> Bool
-    isNonZeroDigit ch = isDigit ch && ch /= '0'
+    isNonZeroDigit ch = Char.isDigit ch && ch /= '0'
 
     zeroOrMoreDigits :: Parser ()
-    zeroOrMoreDigits = P.chompWhile isDigit
+    zeroOrMoreDigits = P.chompWhile Char.isDigit
 
     fractionalPart :: Parser Text
     fractionalPart =
@@ -146,7 +145,7 @@ number =
     plus = succeed Plus |. symbol "+"
 
     oneOrMoreDigits :: Parser ()
-    oneOrMoreDigits = P.chompOneOrMore ExpectedDigit isDigit
+    oneOrMoreDigits = P.chompOneOrMore ExpectedDigit Char.isDigit
 
 
 
@@ -320,7 +319,7 @@ symbol t = P.symbol (P.Token t (ExpectedSymbol t))
 
 keyword_ :: Text -> Parser ()
 keyword_ t =
-  lexeme $ P.keyword isAlphaNum (P.Token t (ExpectedKeyword t))
+  lexeme $ P.keyword Char.isAlphaNum (P.Token t (ExpectedKeyword t))
 
 
 lexeme :: Parser a -> Parser a
