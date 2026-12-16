@@ -326,14 +326,13 @@ ws =
   -- )
   --
   P.chompWhile isSpace
-
-
-isSpace :: Char -> Bool
-isSpace ch =
-     ch == '\x20'
-  || ch == '\x09'
-  || ch == '\x0A'
-  || ch == '\x0D'
+  where
+    isSpace :: Char -> Bool
+    isSpace ch =
+         ch == '\x20'
+      || ch == '\x09'
+      || ch == '\x0A'
+      || ch == '\x0D'
 
 
 getChompedText :: Parser a -> Parser Text
