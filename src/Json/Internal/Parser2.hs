@@ -9,11 +9,11 @@ module Json.Internal.Parser2
 import qualified Data.Text as T
 import qualified Parser.Advanced as P
 
-import Control.Applicative ((<|>))
+import Control.Monad ((<$!>))
 import Data.Char (isAlphaNum, isDigit)
 import Data.Text (Text)
 import Json.Internal.Json
-import Parser.Advanced ((|>), (|=), (|.), succeed)
+import Parser.Advanced ((|>), (|=), (|.), (<|>), succeed)
 import Prelude hiding (null)
 
 
@@ -93,14 +93,14 @@ number =
     naturalNumber = zero <|> positiveNumber
 
     zero :: Parser Text
-    zero = getChompedString (token "0")
+    zero = getChompedText (token "0")
 
     positiveNumber :: Parser Text
     positiveNumber =
       succeed ()
         |. oneToNine
         |. zeroOrMoreDigits
-        |> getChompedString
+        |> getChompedText
 
     oneToNine :: Parser ()
     oneToNine = P.chompWhile isNonZeroDigit
@@ -115,14 +115,14 @@ number =
     fractionalPart =
       succeed id
         |. symbol "."
-        |= getChompedString oneOrMoreDigits
+        |= getChompedText oneOrMoreDigits
 
     exponentPart :: Parser (Sign, Text)
     exponentPart =
       succeed (,)
         |. e
         |= exponentSign
-        |= getChompedString oneOrMoreDigits
+        |= getChompedText oneOrMoreDigits
 
     e :: Parser ()
     e =
@@ -165,15 +165,12 @@ keyword t =
 
 
 lexeme :: Parser a -> Parser a
-lexeme p =
-  succeed id
-    |= p
-    |. ws
+lexeme = P.lexeme ws
 
 
-getChompedString :: Parser a -> Parser Text
-getChompedString =
-  P.map T.copy . P.getChompedString
+getChompedText :: Parser a -> Parser Text
+getChompedText =
+  (T.copy <$!>) . P.getChompedText
 
 
 ws :: Parser ()

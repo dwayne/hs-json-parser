@@ -3,16 +3,16 @@
     "hs-parser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797250656,
-        "narHash": "sha256-VdgM2Dyax0o+OmOW8TSOThw8TI7lrLMD1aDxddrVs8k=",
+        "lastModified": 1797363945,
+        "narHash": "sha256-yqzJTuwM7F3x8e7cQESRC02OX9SwuUHU1egg5HrcPbQ=",
         "ref": "refs/heads/master",
-        "rev": "001b809ac9f4453bb432de416dfa8d80b17be978",
-        "revCount": 157,
+        "rev": "cd5034857fd753de7d343376ce4d5645393fb0ae",
+        "revCount": 163,
         "type": "git",
         "url": "ssh://git@github.com/dwayne/hs-parser.git"
       },
       "original": {
-        "rev": "001b809ac9f4453bb432de416dfa8d80b17be978",
+        "rev": "cd5034857fd753de7d343376ce4d5645393fb0ae",
         "type": "git",
         "url": "ssh://git@github.com/dwayne/hs-parser.git"
       }

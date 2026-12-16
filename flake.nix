@@ -3,7 +3,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-utils = { url = "github:dwayne/nix-utils"; flake = false; };
     hs-parser = {
-      url = "git+ssh://git@github.com/dwayne/hs-parser.git?rev=001b809ac9f4453bb432de416dfa8d80b17be978";
+      url = "git+ssh://git@github.com/dwayne/hs-parser.git?rev=cd5034857fd753de7d343376ce4d5645393fb0ae";
       flake = false;
     };
     json-test-suite = {
