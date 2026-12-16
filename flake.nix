@@ -29,6 +29,11 @@
           json-parser = final.callCabal2nix "json-parser" ./. {};
           parser = final.callCabal2nix "parser" hs-parser {};
         });
+
+        doctest = import ./nix/doctest.nix {
+          inherit (pkgs) haskell;
+          inherit (hsPkgs) doctest;
+        };
       in
       {
         devShells.default = hsPkgs.shellFor {
@@ -37,7 +42,7 @@
           withHoogle = true;
 
           nativeBuildInputs = [
-            hsPkgs.doctest
+            doctest
             pkgs.cabal-install
             pkgs.hlint
           ];
