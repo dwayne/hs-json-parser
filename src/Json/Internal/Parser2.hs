@@ -298,16 +298,8 @@ string =
 -- Helpers
 
 
-token_ :: Text -> Parser ()
-token_ = lexeme . token
-
-
 token :: Text -> Parser ()
 token t = P.token (P.Token t (ExpectedToken t))
-
-
-symbol_ :: Text -> Parser ()
-symbol_ = lexeme . symbol
 
 
 symbol :: Text -> Parser ()
