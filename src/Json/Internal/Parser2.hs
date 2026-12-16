@@ -4,8 +4,10 @@ module Json.Internal.Parser2
   ( Parser, Problem(..)
   , null, false, true, boolean
   , number
+  , string
   ) where
 
+import qualified Data.Char as Char
 import qualified Data.Text as T
 import qualified Parser.Advanced as P
 
@@ -26,6 +28,12 @@ data Problem
   | ExpectedSymbol Text
   | ExpectedKeyword Text
   | ExpectedDigit
+  | ExpectedOpenQuotationMark
+  | ExpectedCloseQuotationMark
+  | ExpectedUnescaped
+  | ExpectedEscape
+  | ExpectedHexDigit
+  | ExpectedChar Char
   | ExpectedEnd
   deriving (Eq, Show)
 
@@ -139,6 +147,155 @@ number =
 
     oneOrMoreDigits :: Parser ()
     oneOrMoreDigits = P.chompOneOrMore ExpectedDigit isDigit
+
+
+
+-- Strings
+
+
+string :: Parser Text
+string =
+  --
+  -- string = quotation-mark *char quotation-mark
+  --
+  -- char = unescaped /
+  --   escape (
+  --     %x22 /            ; "    quotation mark  U+0022
+  --     %x5C /            ; \    reverse solidus U+005C
+  --     %x2F /            ; /    solidus         U+002F
+  --     %x62 /            ; b    backspace       U+0008
+  --     %x66 /            ; f    form feed       U+000C
+  --     %x6E /            ; n    line feed       U+000A
+  --     %x72 /            ; r    carriage return U+000D
+  --     %x74 /            ; t    tab             U+0009
+  --     %x75 4HEXDIG )    ; uXXXX                U+XXXX
+  --
+  -- escape = %x5C         ; \
+  --
+  -- quotation-mark = %x22 ; "
+  --
+  -- unescaped = %x20-21 / %x23-5B / %x5D-10FFFF
+  --
+  succeed id
+    |. beginString
+    |= characters
+    |. endString
+    |> lexeme
+  where
+    beginString :: Parser ()
+    beginString = P.chompIf ExpectedOpenQuotationMark (== quotationMarkChar)
+
+    endString :: Parser ()
+    endString = P.chompIf ExpectedCloseQuotationMark (== quotationMarkChar)
+
+    characters :: Parser Text
+    characters = T.pack <$> P.zeroOrMore character
+
+    character :: Parser Char
+    character = unescaped <|> escaped
+
+    unescaped :: Parser Char
+    unescaped =
+      P.chompIf ExpectedUnescaped isUnescaped
+        |> P.mapChompedText (\t _ -> T.head t)
+
+    isUnescaped :: Char -> Bool
+    isUnescaped ch =
+         ch >= '\x20'
+      && ch <= '\x10FFFF'
+      && ch /= quotationMarkChar
+      && ch /= reverseSolidusChar
+
+    escaped :: Parser Char
+    escaped = escape *> escapeCode
+
+    escape :: Parser ()
+    escape = P.chompIf ExpectedEscape (== '\x5C')
+
+    escapeCode :: Parser Char
+    escapeCode = P.oneOf
+      [ quotationMark
+      , reverseSolidus
+      , solidus
+      , backspace
+      , formFeed
+      , lineFeed
+      , carriageReturn
+      , tab
+      , unicodeEscape
+      ]
+
+    quotationMark :: Parser Char
+    quotationMark = char quotationMarkChar
+
+    quotationMarkChar :: Char
+    quotationMarkChar = '\x22'
+
+    reverseSolidus :: Parser Char
+    reverseSolidus = char reverseSolidusChar
+
+    reverseSolidusChar :: Char
+    reverseSolidusChar = '\x5C'
+
+    solidus :: Parser Char
+    solidus = char '/'
+
+    backspace :: Parser Char
+    backspace = succeed '\x08' |. chompChar 'b'
+
+    formFeed :: Parser Char
+    formFeed = succeed '\x0C' |. chompChar 'f'
+
+    lineFeed :: Parser Char
+    lineFeed = succeed '\x0A' |. chompChar 'n'
+
+    carriageReturn :: Parser Char
+    carriageReturn = succeed '\x0D' |. chompChar 'r'
+
+    tab :: Parser Char
+    tab = succeed '\x09' |. chompChar 't'
+
+    unicodeEscape :: Parser Char
+    unicodeEscape =
+      succeed fromCodePoint
+        |. chompChar 'u'
+        |= hexDigit
+        |= hexDigit
+        |= hexDigit
+        |= hexDigit
+
+    fromCodePoint :: Char -> Char -> Char -> Char -> Char
+    fromCodePoint a b c d =
+      let
+        --
+        -- N.B. The performance of this could probably be improved by using bit shifts.
+        --
+        -- The key insight is to notice that 16^3 = (2^4)^3 = 2^(4*3) = 2^12.
+        --
+        -- Hence,
+        --
+        --   Char.digitToInt a * 4096 == Char.digitToInt a `shiftL` 12
+        --
+        -- , where shiftL comes from Data.Bits.
+        --
+        n =
+            Char.digitToInt a * 4096 -- (4096 = 16^3)
+          + Char.digitToInt b * 256  -- ( 256 = 16^2)
+          + Char.digitToInt c * 16   -- (  16 = 16^1)
+          + Char.digitToInt d        -- (   1 = 16^0)
+      in
+      Char.chr n
+
+    hexDigit :: Parser Char
+    hexDigit =
+      P.chompIf ExpectedHexDigit Char.isHexDigit
+        |> P.mapChompedText (\t _ -> T.head t)
+
+    char :: Char -> Parser Char
+    char ch = succeed ch |. chompChar ch
+
+    chompChar :: Char -> Parser ()
+    chompChar ch = P.chompIf (ExpectedChar ch) (== ch)
 
 
 

@@ -19,6 +19,7 @@ spec =
     trueSpec
     booleanSpec
     numberSpec
+    stringSpec
 
 
 nullSpec :: Spec
@@ -132,6 +133,55 @@ numberSpec =
 
     it "consumes trailing spaces" $ do
       runTillEnd P.number "0 " `shouldBe` Right (Num Plus "0" Nothing Nothing)
+
+
+stringSpec :: Spec
+stringSpec =
+  describe "string" $ do
+    it "parses the empty string" $ do
+      runTillEnd P.string "\"\"" `shouldBe` Right ""
+
+    it "parses one or more spaces" $ do
+      runTillEnd P.string "\" \"" `shouldBe` Right " "
+      runTillEnd P.string "\"  \"" `shouldBe` Right "  "
+      runTillEnd P.string "\"   \"" `shouldBe` Right "   "
+
+    it "parses unescaped characters" $ do
+      runTillEnd P.string "\"abcdef0123ABC!@#$%\"" `shouldBe` Right "abcdef0123ABC!@#$%"
+
+    it "parses escaped characters" $ do
+      runTillEnd P.string "\"\\\"\"" `shouldBe` Right "\""
+      runTillEnd P.string "\"\\\\\"" `shouldBe` Right "\\"
+      runTillEnd P.string "\"\\/\"" `shouldBe` Right "/"
+      runTillEnd P.string "\"\\b\"" `shouldBe` Right "\b"
+      runTillEnd P.string "\"\\f\"" `shouldBe` Right "\f"
+      runTillEnd P.string "\"\\n\"" `shouldBe` Right "\n"
+      runTillEnd P.string "\"\\r\"" `shouldBe` Right "\r"
+      runTillEnd P.string "\"\\t\"" `shouldBe` Right "\t"
+
+    it "parses unicode escapes" $ do
+      runTillEnd P.string "\"\\u0022\"" `shouldBe` Right "\""
+      runTillEnd P.string "\"\\u005C\"" `shouldBe` Right "\\"
+      runTillEnd P.string "\"\\u005c\"" `shouldBe` Right "\\"
+      runTillEnd P.string "\"\\u002F\"" `shouldBe` Right "/"
+      runTillEnd P.string "\"\\u0008\"" `shouldBe` Right "\b"
+      runTillEnd P.string "\"\\u000C\"" `shouldBe` Right "\f"
+      runTillEnd P.string "\"\\u000A\"" `shouldBe` Right "\n"
+      runTillEnd P.string "\"\\u000D\"" `shouldBe` Right "\r"
+      runTillEnd P.string "\"\\u0009\"" `shouldBe` Right "\t"
+
+    it "parses blank strings" $ do
+      runTillEnd P.string "\"\\n\"" `shouldBe` Right "\n"
+      runTillEnd P.string "\"\\t\"" `shouldBe` Right "\t"
+      runTillEnd P.string "\"  \\n \\t\\t  \\n  \"" `shouldBe` Right "  \n \t\t  \n  "
+
+    it "parses surrogate code points" $ do
+      runTillEnd P.string "\"\\uD800\"" `shouldBe` Right "\xD800"
+      runTillEnd P.string "\"\\uDFFF\"" `shouldBe` Right "\xDFFF"
+      runTillEnd P.string "\"\\uDEAD\"" `shouldBe` Right "\xDEAD"
+
+    it "consumes trailing spaces" $ do
+      runTillEnd P.string "\"\" " `shouldBe` Right ""
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]
