@@ -6,7 +6,7 @@ import qualified Json.Internal.Parser2 as P
 
 import Data.Text (Text)
 import Json.Internal.Json
-import Json.Internal.Parser2 (Context, Problem(..))
+import Json.Internal.Parser2 (Problem(..))
 import Parser.Advanced ((|.), DeadEnd(..), Parser, run, end)
 import Test.Hspec
 
@@ -134,7 +134,7 @@ numberSpec =
       runTillEnd P.number "0 " `shouldBe` Right (Num Plus "0" Nothing Nothing)
 
 
-deadEnd :: Int -> Int -> Problem -> [DeadEnd Context Problem]
+deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]
 deadEnd row col x = [ DeadEnd row col x [] ]
 
 

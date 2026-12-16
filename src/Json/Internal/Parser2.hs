@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Json.Internal.Parser2
-  ( Parser, Context(..), Problem(..)
+  ( Parser, Problem(..)
   , null, false, true, boolean
   , number
   ) where
@@ -12,17 +12,13 @@ import qualified Parser.Advanced as P
 import Control.Monad ((<$!>))
 import Data.Char (isAlphaNum, isDigit)
 import Data.Text (Text)
+import Data.Void (Void)
 import Json.Internal.Json
 import Parser.Advanced ((|>), (|=), (|.), (<|>), succeed)
 import Prelude hiding (null)
 
 
-type Parser a = P.Parser Context Problem a
-
-
-data Context
-  = Context
-  deriving (Eq, Show)
+type Parser a = P.Parser Void Problem a
 
 
 data Problem
