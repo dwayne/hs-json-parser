@@ -237,19 +237,24 @@ string =
     solidus = char '/'
 
     backspace :: Parser Char
-    backspace = succeed '\x08' |. chompChar 'b'
+    backspace =
+      '\x08' <$ chompChar 'b'
 
     formFeed :: Parser Char
-    formFeed = succeed '\x0C' |. chompChar 'f'
+    formFeed =
+      '\x0C' <$ chompChar 'f'
 
     lineFeed :: Parser Char
-    lineFeed = succeed '\x0A' |. chompChar 'n'
+    lineFeed =
+      '\x0A' <$ chompChar 'n'
 
     carriageReturn :: Parser Char
-    carriageReturn = succeed '\x0D' |. chompChar 'r'
+    carriageReturn =
+      '\x0D' <$ chompChar 'r'
 
     tab :: Parser Char
-    tab = succeed '\x09' |. chompChar 't'
+    tab =
+      '\x09' <$ chompChar 't'
 
     unicodeEscape :: Parser Char
     unicodeEscape =
@@ -288,7 +293,7 @@ string =
         |> P.mapChompedText (\t _ -> T.head t)
 
     char :: Char -> Parser Char
-    char ch = succeed ch |. chompChar ch
+    char ch = ch <$ chompChar ch
 
     chompChar :: Char -> Parser ()
     chompChar ch = P.chompIf (ExpectedChar ch) (== ch)
