@@ -2,14 +2,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-utils = { url = "github:dwayne/nix-utils"; flake = false; };
-    hs-parser = {
-      url = "git+ssh://git@github.com/dwayne/hs-parser.git?rev=cd5034857fd753de7d343376ce4d5645393fb0ae";
-      flake = false;
-    };
-    json-test-suite = {
-      url = "github:nst/JSONTestSuite";
-      flake = false;
-    };
+    hs-parser = { url = "git+ssh://git@github.com/dwayne/hs-parser.git"; flake = false; };
+    json-test-suite = { url = "github:nst/JSONTestSuite"; flake = false; };
   };
 
   outputs = { self, nixpkgs, nix-utils, hs-parser, json-test-suite }:

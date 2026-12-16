@@ -191,9 +191,7 @@ string =
     character = unescaped <|> escaped
 
     unescaped :: Parser Char
-    unescaped =
-      P.chompIf ExpectedUnescaped isUnescaped
-        |> P.mapChompedText (\t _ -> T.head t)
+    unescaped = P.charIf ExpectedUnescaped isUnescaped
 
     isUnescaped :: Char -> Bool
     isUnescaped ch =
@@ -288,12 +286,10 @@ string =
       Char.chr n
 
     hexDigit :: Parser Char
-    hexDigit =
-      P.chompIf ExpectedHexDigit Char.isHexDigit
-        |> P.mapChompedText (\t _ -> T.head t)
+    hexDigit = P.charIf ExpectedHexDigit Char.isHexDigit
 
     char :: Char -> Parser Char
-    char ch = ch <$ chompChar ch
+    char ch = P.charIf (ExpectedChar ch) (== ch)
 
     chompChar :: Char -> Parser ()
     chompChar ch = P.chompIf (ExpectedChar ch) (== ch)
