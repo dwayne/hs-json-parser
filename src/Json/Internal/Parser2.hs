@@ -36,17 +36,17 @@ data Problem
 
 null :: Parser Json
 null =
-  succeed Null |. keyword "null"
+  succeed Null |. keyword_ "null"
 
 
 false :: Parser Bool
 false =
-  succeed False |. keyword "false"
+  succeed False |. keyword_ "false"
 
 
 true :: Parser Bool
 true =
-  succeed True |. keyword "true"
+  succeed True |. keyword_ "true"
 
 
 boolean :: Parser Bool
@@ -145,28 +145,29 @@ number =
 -- Helpers
 
 
+token_ :: Text -> Parser ()
+token_ = lexeme . token
+
+
 token :: Text -> Parser ()
-token t =
-  P.token (P.Token t (ExpectedToken t))
+token t = P.token (P.Token t (ExpectedToken t))
+
+
+symbol_ :: Text -> Parser ()
+symbol_ = lexeme . symbol
 
 
 symbol :: Text -> Parser ()
-symbol t =
-  P.symbol (P.Token t (ExpectedSymbol t))
+symbol t = P.symbol (P.Token t (ExpectedSymbol t))
 
 
-keyword :: Text -> Parser ()
-keyword t =
+keyword_ :: Text -> Parser ()
+keyword_ t =
   lexeme $ P.keyword isAlphaNum (P.Token t (ExpectedKeyword t))
 
 
 lexeme :: Parser a -> Parser a
 lexeme = P.lexeme ws
-
-
-getChompedText :: Parser a -> Parser Text
-getChompedText =
-  (T.copy <$!>) . P.getChompedText
 
 
 ws :: Parser ()
@@ -188,3 +189,8 @@ isSpace ch =
   || ch == '\x09'
   || ch == '\x0A'
   || ch == '\x0D'
+
+
+getChompedText :: Parser a -> Parser Text
+getChompedText =
+  (T.copy <$!>) . P.getChompedText
