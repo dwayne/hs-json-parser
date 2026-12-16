@@ -5,6 +5,7 @@ module Json.Internal.Parser2
   , null, false, true, boolean
   , number
   , string
+  , array
   ) where
 
 import qualified Data.Char as Char
@@ -15,7 +16,7 @@ import Control.Monad ((<$!>))
 import Data.Text (Text)
 import Data.Void (Void)
 import Json.Internal.Json
-import Parser.Advanced ((|>), (|=), (|.), (<|>), succeed)
+import Parser.Advanced ((|>), (|=), (|.), (<|>), Sequence(..), succeed)
 import Prelude hiding (null)
 
 
@@ -26,6 +27,8 @@ data Problem
   = ExpectedToken Text
   | ExpectedSymbol Text
   | ExpectedLiteral Text
+  | ExpectedZero
+  | ExpectedOneToNine
   | ExpectedDigit
   | ExpectedOpenQuotationMark
   | ExpectedCloseQuotationMark
@@ -33,8 +36,25 @@ data Problem
   | ExpectedEscape
   | ExpectedHexDigit
   | ExpectedChar Char
+  | ExpectedLeftSquareBracket
+  | ExpectedArraySeparator
+  | ExpectedRightSquareBracket
   | ExpectedEnd
   deriving (Eq, Show)
+
+
+
+-- Json
+
+
+value :: Parser Json
+value = P.oneOf
+  [ null
+  , Boolean <$> boolean
+  , Number <$> number
+  , String <$> string
+  , Array <$> array
+  ]
 
 
 
@@ -93,7 +113,7 @@ number =
     naturalNumber = zero <|> positiveNumber
 
     zero :: Parser Text
-    zero = getChompedText (token "0")
+    zero = getChompedText (P.chompIf ExpectedZero (== '0'))
 
     positiveNumber :: Parser Text
     positiveNumber =
@@ -103,7 +123,7 @@ number =
         |> getChompedText
 
     oneToNine :: Parser ()
-    oneToNine = P.chompWhile isNonZeroDigit
+    oneToNine = P.chompIf ExpectedOneToNine isNonZeroDigit
 
     isNonZeroDigit :: Char -> Bool
     isNonZeroDigit ch = Char.isDigit ch && ch /= '0'
@@ -296,11 +316,27 @@ string =
 
 
 
+-- Arrays
+
+
+array :: Parser Array
+array =
+  --
+  -- array = begin-array [ value *( value-separator value ) ] end-array
+  --
+  lexeme $ P.sequenceOf $
+    Sequence
+      { seqStart = P.Token "[" ExpectedLeftSquareBracket
+      , seqSeparator = P.Token "," ExpectedArraySeparator
+      , seqEnd = P.Token "]" ExpectedRightSquareBracket
+      , seqSpaces = ws
+      , seqItem = value
+      , seqTrailing = P.Forbidden
+      }
+
+
+
 -- Helpers
-
-
-token :: Text -> Parser ()
-token t = P.token (P.Token t (ExpectedToken t))
 
 
 symbol :: Text -> Parser ()

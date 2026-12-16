@@ -20,6 +20,7 @@ spec =
     booleanSpec
     numberSpec
     stringSpec
+    arraySpec
 
 
 nullSpec :: Spec
@@ -131,6 +132,13 @@ numberSpec =
       runTillEnd P.number "123.456E00" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "00")))
       runTillEnd P.number "123.456E-0" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Minus, "0")))
 
+    it "does not parse the empty string" $ do
+      runTillEnd P.number "" `shouldBe`
+        Left
+          [ DeadEnd 1 1 ExpectedZero []
+          , DeadEnd 1 1 ExpectedOneToNine []
+          ]
+
     it "consumes trailing spaces" $ do
       runTillEnd P.number "0 " `shouldBe` Right (Num Plus "0" Nothing Nothing)
 
@@ -182,6 +190,56 @@ stringSpec =
 
     it "consumes trailing spaces" $ do
       runTillEnd P.string "\"\" " `shouldBe` Right ""
+
+
+arraySpec :: Spec
+arraySpec =
+  describe "array" $ do
+    it "parses the empty array" $ do
+      runTillEnd P.array "[]" `shouldBe` Right []
+      runTillEnd P.array "[ ]" `shouldBe` Right []
+
+    it "parses non-empty arrays" $ do
+      runTillEnd P.array "[null]" `shouldBe` Right [ Null ]
+      runTillEnd P.array "[ null ]" `shouldBe` Right [ Null ]
+      runTillEnd P.array "[ false, true ]" `shouldBe` Right [ Boolean False, Boolean True ]
+      runTillEnd P.array "[ 1, 2, 3, 4, 5 ]" `shouldBe`
+        Right
+          [ Number (Num Plus "1" Nothing Nothing)
+          , Number (Num Plus "2" Nothing Nothing)
+          , Number (Num Plus "3" Nothing Nothing)
+          , Number (Num Plus "4" Nothing Nothing)
+          , Number (Num Plus "5" Nothing Nothing)
+          ]
+      runTillEnd P.array "[]" `shouldBe` Right []
+
+    it "parses nested arrays" $ do
+      runTillEnd P.array "[[[]]]" `shouldBe` Right [ Array [ Array [] ] ]
+
+    it "parses heterogeneous arrays" $ do
+      runTillEnd P.array "[ null, false, true, 1, [] ]" `shouldBe`
+        Right
+          [ Null
+          , Boolean False
+          , Boolean True
+          , Number (Num Plus "1" Nothing Nothing)
+          , Array []
+          ]
+      --
+      -- TODO: Add once I implement object.
+      --
+      -- runTillEnd P.array "[ null, false, true, 1, [], {} ]" `shouldBe`
+      --   Right
+      --     [ Null
+      --     , Boolean False
+      --     , Boolean True
+      --     , Number (Num Plus "1" Nothing Nothing)
+      --     , Array []
+      --     , Object []
+      --     ]
+
+    it "consumes trailing spaces" $ do
+      runTillEnd P.array "[] " `shouldBe` Right []
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]
