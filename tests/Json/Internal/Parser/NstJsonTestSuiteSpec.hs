@@ -1,10 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Json.Internal.Parser2.NstJsonTestSuiteSpec (spec) where
+module Json.Internal.Parser.NstJsonTestSuiteSpec (spec) where
 
 import qualified Data.ByteString as BS
 import qualified Data.Text.Encoding as TE
-import qualified Json.Internal.Parser2 as P
+import qualified Json.Internal.Parser as P
 
 import Data.Either (isLeft, isRight)
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sortOn)

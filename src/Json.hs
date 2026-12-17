@@ -31,7 +31,8 @@ module Json
   , parse, parseFromFile
 
     -- ** Errors
-  , Error(..), SyntaxError
+  , Error(..)
+  , DeadEnds, DeadEnd(..), Context(..), Problem(..), Located(..)
 
     -- * Printer
   , compact, pretty
@@ -49,7 +50,6 @@ import qualified Data.Text.Lazy.Builder as TB
 import qualified Data.Text.Read as TR
 import qualified Json.Internal.Parser as P
 import qualified Json.Internal.Printer as Printer
-import qualified Text.Megaparsec as Megaparsec
 
 import Data.Bifunctor (first)
 import Data.Char (intToDigit)
@@ -58,10 +58,10 @@ import Data.Scientific (scientific)
 import Data.Text (Text)
 import Data.Text.Encoding.Error (UnicodeException)
 import Data.Text.Lazy (toStrict)
-import Data.Void (Void)
 import Json.Internal.Json
+import Json.Internal.Parser (Context(..), Problem(..))
+import Parser.Advanced (DeadEnd(..), Located(..), run)
 import Prelude hiding (fromIntegral)
-import Text.Megaparsec (ParseErrorBundle)
 
 
 
@@ -200,19 +200,15 @@ parseFromFile f = do
   bs <- BS.readFile f
   case TE.decodeUtf8' bs of
     Right content ->
-      return $ first SyntaxError (parseHelper f content)
+      return $ first SyntaxError (parse content)
 
     Left err ->
       return $ Left (EncodingError err)
 
 
 -- | Parse a JSON value from 'Text'.
-parse :: Text -> Either SyntaxError Json
-parse = parseHelper ""
-
-
-parseHelper :: String -> Text -> Either SyntaxError Json
-parseHelper = Megaparsec.parse P.json
+parse :: Text -> Either [DeadEnd Context Problem] Json
+parse = run P.json
 
 
 
@@ -223,12 +219,12 @@ parseHelper = Megaparsec.parse P.json
 -- | An error that can occur during 'parseFromFile'.
 data Error
   = EncodingError UnicodeException -- ^ The input was not valid UTF-8.
-  | SyntaxError SyntaxError        -- ^ The input was not valid JSON.
+  | SyntaxError DeadEnds           -- ^ The input was not valid JSON.
   deriving (Eq, Show)
 
 
--- | An error that can occur during 'parse' indicating the input was not valid JSON.
-type SyntaxError = ParseErrorBundle Text Void
+-- | The reasons 'parse' rejected its input as invalid JSON.
+type DeadEnds = [DeadEnd Context Problem]
 
 
 

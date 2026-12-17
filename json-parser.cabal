@@ -38,13 +38,11 @@ library
     --
     Json.Internal.Json
     Json.Internal.Parser
-    Json.Internal.Parser2
     Json.Internal.Printer
 
   build-depends:
     base,
     bytestring,
-    megaparsec,
     parser,
     scientific,
     text
@@ -59,8 +57,7 @@ test-suite tests
 
   other-modules:
     Json.Internal.ParserSpec
-    Json.Internal.Parser2Spec
-    Json.Internal.Parser2.NstJsonTestSuiteSpec
+    Json.Internal.Parser.NstJsonTestSuiteSpec
     Json.Internal.PrinterSpec
 
   build-depends:
@@ -69,8 +66,6 @@ test-suite tests
     directory,
     filepath,
     hspec,
-    hspec-megaparsec,
     json-parser,
-    megaparsec,
     parser,
     text

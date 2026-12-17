@@ -2,26 +2,18 @@
 
 module Json.Internal.ParserSpec (spec) where
 
-import qualified Data.ByteString as BS
-import qualified Data.Text.Encoding as TE
 import qualified Json.Internal.Parser as P
 
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sortOn)
 import Data.Text (Text)
-import Data.Text.Encoding.Error (UnicodeException)
 import Json.Internal.Json
-import System.Directory (listDirectory)
-import System.Environment (lookupEnv)
-import System.FilePath ((</>))
+import Json.Internal.Parser (Context(..), Problem(..))
+import Parser.Advanced ((|.), DeadEnd(..), Located(..), Parser, run, end)
 import Test.Hspec
-import Test.Hspec.Megaparsec
-import Text.Megaparsec (parse, eof)
 
 
 spec :: Spec
 spec =
-  describe "Text.Parser" $ do
-    oneOrMoreWhitespacesSpec
+  describe "Json.Internal.Parser" $ do
     nullSpec
     falseSpec
     trueSpec
@@ -31,495 +23,396 @@ spec =
     arraySpec
     objectSpec
     valueSpec
-    nstJsonTestSuiteSpec
-    errorMessagesSpec
-
-
-oneOrMoreWhitespacesSpec :: Spec
-oneOrMoreWhitespacesSpec =
-  describe "oneOrMoreWhitespaces" $ do
-    it "parses zero whitespace characters" $ do
-      parseTillEnd P.oneOrMoreWhitespaces `shouldFailOn` ""
-
-    it "parses one whitespace character" $ do
-      parseTillEnd P.oneOrMoreWhitespaces `shouldSucceedOn` " "
-      parseTillEnd P.oneOrMoreWhitespaces `shouldSucceedOn` "\t"
-      parseTillEnd P.oneOrMoreWhitespaces `shouldSucceedOn` "\n"
-      parseTillEnd P.oneOrMoreWhitespaces `shouldSucceedOn` "\r"
-
-    it "parses more than one whitespace character" $ do
-      parseTillEnd P.oneOrMoreWhitespaces `shouldSucceedOn` " \n\r\t\t\r\n "
+    problemsSpec
 
 
 nullSpec :: Spec
 nullSpec =
   describe "null" $ do
     it "parses \"null\"" $ do
-      parseTillEnd P.null `shouldSucceedOn` "null"
+      runTillEnd P.null "null" `shouldBe` Right Null
 
-      parseTillEnd P.null `shouldFailOn` "NULL"
-      parseTillEnd P.null `shouldFailOn` "Null"
-      parseTillEnd P.null `shouldFailOn` "nullish"
+      runTillEnd P.null "NULL" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
+      runTillEnd P.null "Null" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
+      runTillEnd P.null "nullish" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.null `shouldSucceedOn` "null "
+    it "does not parse the empty string" $
+      runTillEnd P.null "" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
+
+    it "consumes trailing spaces" $
+      runTillEnd P.null "null " `shouldBe` Right Null
 
 
 falseSpec :: Spec
 falseSpec =
   describe "false" $ do
     it "parses \"false\"" $ do
-      parseTillEnd P.false "false" `shouldParse` False
+      runTillEnd P.false "false" `shouldBe` Right False
 
-      parseTillEnd P.false `shouldFailOn` "FALSE"
-      parseTillEnd P.false `shouldFailOn` "False"
-      parseTillEnd P.false `shouldFailOn` "falsey"
+      runTillEnd P.false "FALSE" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
+      runTillEnd P.false "False" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
+      runTillEnd P.false "falsey" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.false "false " `shouldParse` False
+    it "does not parse the empty string" $
+      runTillEnd P.false "" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
+
+    it "consumes trailing spaces" $
+      runTillEnd P.false "false " `shouldBe` Right False
 
 
 trueSpec :: Spec
 trueSpec =
   describe "true" $ do
     it "parses \"true\"" $ do
-      parseTillEnd P.true "true" `shouldParse` True
+      runTillEnd P.true "true" `shouldBe` Right True
 
-      parseTillEnd P.true `shouldFailOn` "TRUE"
-      parseTillEnd P.true `shouldFailOn` "True"
-      parseTillEnd P.true `shouldFailOn` "trueish"
+      runTillEnd P.true "TRUE" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
+      runTillEnd P.true "True" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
+      runTillEnd P.true "trueish" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.true "true " `shouldParse` True
+    it "does not parse the empty string" $
+      runTillEnd P.true "" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
+
+    it "consumes trailing spaces" $
+      runTillEnd P.true "true " `shouldBe` Right True
 
 
 booleanSpec :: Spec
 booleanSpec =
   describe "boolean" $ do
     it "parses \"true\" or \"false\"" $ do
-      parseTillEnd P.boolean "true" `shouldParse` True
-      parseTillEnd P.boolean "false" `shouldParse` False
+      runTillEnd P.boolean "true" `shouldBe` Right True
+      runTillEnd P.boolean "false" `shouldBe` Right False
+
+    it "does not parse the empty string" $
+      runTillEnd P.boolean "" `shouldBe`
+        Left
+          [ DeadEnd 1 1 ExpectedFalse []
+          , DeadEnd 1 1 ExpectedTrue []
+          ]
 
     it "consumes trailing spaces" $ do
-      parseTillEnd P.boolean "true " `shouldParse` True
-      parseTillEnd P.boolean "false " `shouldParse` False
+      runTillEnd P.boolean "true " `shouldBe` Right True
+      runTillEnd P.boolean "false " `shouldBe` Right False
 
 
 numberSpec :: Spec
 numberSpec =
   describe "number" $ do
-    it "parses zero" $ do
-      parseTillEnd P.number "0" `shouldParse` Num Plus "0" Nothing Nothing
+    it "parses zero" $
+      runTillEnd P.number "0" `shouldBe` Right (Num Plus "0" Nothing Nothing)
 
-    it "parses negative zero" $ do
-      parseTillEnd P.number "-0" `shouldParse` Num Minus "0" Nothing Nothing
+    it "parses negative zero" $
+      runTillEnd P.number "-0" `shouldBe` Right (Num Minus "0" Nothing Nothing)
 
     it "parses positive integers" $ do
-      parseTillEnd P.number "1" `shouldParse` Num Plus "1" Nothing Nothing
-      parseTillEnd P.number "2" `shouldParse` Num Plus "2" Nothing Nothing
-      parseTillEnd P.number "3" `shouldParse` Num Plus "3" Nothing Nothing
-      parseTillEnd P.number "4" `shouldParse` Num Plus "4" Nothing Nothing
-      parseTillEnd P.number "5" `shouldParse` Num Plus "5" Nothing Nothing
-      parseTillEnd P.number "6" `shouldParse` Num Plus "6" Nothing Nothing
-      parseTillEnd P.number "7" `shouldParse` Num Plus "7" Nothing Nothing
-      parseTillEnd P.number "8" `shouldParse` Num Plus "8" Nothing Nothing
-      parseTillEnd P.number "9" `shouldParse` Num Plus "9" Nothing Nothing
-      parseTillEnd P.number "123456789" `shouldParse` Num Plus "123456789" Nothing Nothing
+      runTillEnd P.number "1" `shouldBe` Right (Num Plus "1" Nothing Nothing)
+      runTillEnd P.number "2" `shouldBe` Right (Num Plus "2" Nothing Nothing)
+      runTillEnd P.number "3" `shouldBe` Right (Num Plus "3" Nothing Nothing)
+      runTillEnd P.number "4" `shouldBe` Right (Num Plus "4" Nothing Nothing)
+      runTillEnd P.number "5" `shouldBe` Right (Num Plus "5" Nothing Nothing)
+      runTillEnd P.number "6" `shouldBe` Right (Num Plus "6" Nothing Nothing)
+      runTillEnd P.number "7" `shouldBe` Right (Num Plus "7" Nothing Nothing)
+      runTillEnd P.number "8" `shouldBe` Right (Num Plus "8" Nothing Nothing)
+      runTillEnd P.number "9" `shouldBe` Right (Num Plus "9" Nothing Nothing)
+      runTillEnd P.number "123456789" `shouldBe` Right (Num Plus "123456789" Nothing Nothing)
 
     it "parses negative integers" $ do
-      parseTillEnd P.number "-1" `shouldParse` Num Minus "1" Nothing Nothing
-      parseTillEnd P.number "-2" `shouldParse` Num Minus "2" Nothing Nothing
-      parseTillEnd P.number "-3" `shouldParse` Num Minus "3" Nothing Nothing
-      parseTillEnd P.number "-4" `shouldParse` Num Minus "4" Nothing Nothing
-      parseTillEnd P.number "-5" `shouldParse` Num Minus "5" Nothing Nothing
-      parseTillEnd P.number "-6" `shouldParse` Num Minus "6" Nothing Nothing
-      parseTillEnd P.number "-7" `shouldParse` Num Minus "7" Nothing Nothing
-      parseTillEnd P.number "-8" `shouldParse` Num Minus "8" Nothing Nothing
-      parseTillEnd P.number "-9" `shouldParse` Num Minus "9" Nothing Nothing
-      parseTillEnd P.number "-123456789" `shouldParse` Num Minus "123456789" Nothing Nothing
+      runTillEnd P.number "-1" `shouldBe` Right (Num Minus "1" Nothing Nothing)
+      runTillEnd P.number "-2" `shouldBe` Right (Num Minus "2" Nothing Nothing)
+      runTillEnd P.number "-3" `shouldBe` Right (Num Minus "3" Nothing Nothing)
+      runTillEnd P.number "-4" `shouldBe` Right (Num Minus "4" Nothing Nothing)
+      runTillEnd P.number "-5" `shouldBe` Right (Num Minus "5" Nothing Nothing)
+      runTillEnd P.number "-6" `shouldBe` Right (Num Minus "6" Nothing Nothing)
+      runTillEnd P.number "-7" `shouldBe` Right (Num Minus "7" Nothing Nothing)
+      runTillEnd P.number "-8" `shouldBe` Right (Num Minus "8" Nothing Nothing)
+      runTillEnd P.number "-9" `shouldBe` Right (Num Minus "9" Nothing Nothing)
+      runTillEnd P.number "-123456789" `shouldBe` Right (Num Minus "123456789" Nothing Nothing)
 
     it "parses numbers with a fractional part" $ do
-      parseTillEnd P.number "123.456" `shouldParse` Num Plus "123" (Just "456") Nothing
-      parseTillEnd P.number "-123.456" `shouldParse` Num Minus "123" (Just "456") Nothing
-      parseTillEnd P.number "0.5" `shouldParse` Num Plus "0" (Just "5") Nothing
-      parseTillEnd P.number "-0.5" `shouldParse` Num Minus "0" (Just "5") Nothing
-      parseTillEnd P.number "0.005" `shouldParse` Num Plus "0" (Just "005") Nothing
-      parseTillEnd P.number "0.000" `shouldParse` Num Plus "0" (Just "000") Nothing
-      parseTillEnd P.number "-0.000" `shouldParse` Num Minus "0" (Just "000") Nothing
+      runTillEnd P.number "123.456" `shouldBe` Right (Num Plus "123" (Just "456") Nothing)
+      runTillEnd P.number "-123.456" `shouldBe` Right (Num Minus "123" (Just "456") Nothing)
+      runTillEnd P.number "0.5" `shouldBe` Right (Num Plus "0" (Just "5") Nothing)
+      runTillEnd P.number "-0.5" `shouldBe` Right (Num Minus "0" (Just "5") Nothing)
+      runTillEnd P.number "0.005" `shouldBe` Right (Num Plus "0" (Just "005") Nothing)
+      runTillEnd P.number "0.000" `shouldBe` Right (Num Plus "0" (Just "000") Nothing)
+      runTillEnd P.number "-0.000" `shouldBe` Right (Num Minus "0" (Just "000") Nothing)
 
     it "parses numbers with an exponent part" $ do
-      parseTillEnd P.number "123.456E78" `shouldParse` Num Plus "123" (Just "456") (Just (Plus, "78"))
-      parseTillEnd P.number "123.456E+78" `shouldParse` Num Plus "123" (Just "456") (Just (Plus, "78"))
-      parseTillEnd P.number "123.456E-78" `shouldParse` Num Plus "123" (Just "456") (Just (Minus, "78"))
+      runTillEnd P.number "123.456E78" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "78")))
+      runTillEnd P.number "123.456E+78" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "78")))
+      runTillEnd P.number "123.456E-78" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Minus, "78")))
 
-      parseTillEnd P.number "123.456e78" `shouldParse` Num Plus "123" (Just "456") (Just (Plus, "78"))
-      parseTillEnd P.number "123.456e+78" `shouldParse` Num Plus "123" (Just "456") (Just (Plus, "78"))
-      parseTillEnd P.number "123.456e-78" `shouldParse` Num Plus "123" (Just "456") (Just (Minus, "78"))
+      runTillEnd P.number "123.456e78" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "78")))
+      runTillEnd P.number "123.456e+78" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "78")))
+      runTillEnd P.number "123.456e-78" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Minus, "78")))
 
-      parseTillEnd P.number "123.456E0" `shouldParse` Num Plus "123" (Just "456") (Just (Plus, "0"))
-      parseTillEnd P.number "123.456E00" `shouldParse` Num Plus "123" (Just "456") (Just (Plus, "00"))
-      parseTillEnd P.number "123.456E-0" `shouldParse` Num Plus "123" (Just "456") (Just (Minus, "0"))
+      runTillEnd P.number "123.456E0" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "0")))
+      runTillEnd P.number "123.456E00" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "00")))
+      runTillEnd P.number "123.456E-0" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Minus, "0")))
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.number "0 " `shouldParse` Num Plus "0" Nothing Nothing
+    it "does not parse the empty string" $
+      runTillEnd P.number "" `shouldBe`
+        Left
+          [ DeadEnd 1 1 ExpectedZero []
+          , DeadEnd 1 1 ExpectedOneToNine []
+          ]
+
+    it "consumes trailing spaces" $
+      runTillEnd P.number "0 " `shouldBe` Right (Num Plus "0" Nothing Nothing)
 
 
 stringSpec :: Spec
 stringSpec =
   describe "string" $ do
-    it "parses the empty string" $ do
-      parseTillEnd P.string "\"\"" `shouldParse` ""
+    it "parses the empty string" $
+      runTillEnd P.string "\"\"" `shouldBe` Right ""
 
     it "parses one or more spaces" $ do
-      parseTillEnd P.string "\" \"" `shouldParse` " "
-      parseTillEnd P.string "\"  \"" `shouldParse` "  "
-      parseTillEnd P.string "\"   \"" `shouldParse` "   "
+      runTillEnd P.string "\" \"" `shouldBe` Right " "
+      runTillEnd P.string "\"  \"" `shouldBe` Right "  "
+      runTillEnd P.string "\"   \"" `shouldBe` Right "   "
 
-    it "parses unescaped characters" $ do
-      parseTillEnd P.string "\"abcdef0123ABC!@#$%\"" `shouldParse` "abcdef0123ABC!@#$%"
+    it "parses unescaped characters" $
+      runTillEnd P.string "\"abcdef0123ABC!@#$%\"" `shouldBe` Right "abcdef0123ABC!@#$%"
 
     it "parses escaped characters" $ do
-      parseTillEnd P.string "\"\\\"\"" `shouldParse` "\""
-      parseTillEnd P.string "\"\\\\\"" `shouldParse` "\\"
-      parseTillEnd P.string "\"\\/\"" `shouldParse` "/"
-      parseTillEnd P.string "\"\\b\"" `shouldParse` "\b"
-      parseTillEnd P.string "\"\\f\"" `shouldParse` "\f"
-      parseTillEnd P.string "\"\\n\"" `shouldParse` "\n"
-      parseTillEnd P.string "\"\\r\"" `shouldParse` "\r"
-      parseTillEnd P.string "\"\\t\"" `shouldParse` "\t"
+      runTillEnd P.string "\"\\\"\"" `shouldBe` Right "\""
+      runTillEnd P.string "\"\\\\\"" `shouldBe` Right "\\"
+      runTillEnd P.string "\"\\/\"" `shouldBe` Right "/"
+      runTillEnd P.string "\"\\b\"" `shouldBe` Right "\b"
+      runTillEnd P.string "\"\\f\"" `shouldBe` Right "\f"
+      runTillEnd P.string "\"\\n\"" `shouldBe` Right "\n"
+      runTillEnd P.string "\"\\r\"" `shouldBe` Right "\r"
+      runTillEnd P.string "\"\\t\"" `shouldBe` Right "\t"
 
     it "parses unicode escapes" $ do
-      parseTillEnd P.string "\"\\u0022\"" `shouldParse` "\""
-      parseTillEnd P.string "\"\\u005C\"" `shouldParse` "\\"
-      parseTillEnd P.string "\"\\u005c\"" `shouldParse` "\\"
-      parseTillEnd P.string "\"\\u002F\"" `shouldParse` "/"
-      parseTillEnd P.string "\"\\u0008\"" `shouldParse` "\b"
-      parseTillEnd P.string "\"\\u000C\"" `shouldParse` "\f"
-      parseTillEnd P.string "\"\\u000A\"" `shouldParse` "\n"
-      parseTillEnd P.string "\"\\u000D\"" `shouldParse` "\r"
-      parseTillEnd P.string "\"\\u0009\"" `shouldParse` "\t"
+      runTillEnd P.string "\"\\u0022\"" `shouldBe` Right "\""
+      runTillEnd P.string "\"\\u005C\"" `shouldBe` Right "\\"
+      runTillEnd P.string "\"\\u005c\"" `shouldBe` Right "\\"
+      runTillEnd P.string "\"\\u002F\"" `shouldBe` Right "/"
+      runTillEnd P.string "\"\\u0008\"" `shouldBe` Right "\b"
+      runTillEnd P.string "\"\\u000C\"" `shouldBe` Right "\f"
+      runTillEnd P.string "\"\\u000A\"" `shouldBe` Right "\n"
+      runTillEnd P.string "\"\\u000D\"" `shouldBe` Right "\r"
+      runTillEnd P.string "\"\\u0009\"" `shouldBe` Right "\t"
 
     it "parses blank strings" $ do
-      parseTillEnd P.string "\"\\n\"" `shouldParse` "\n"
-      parseTillEnd P.string "\"\\t\"" `shouldParse` "\t"
-      parseTillEnd P.string "\"  \\n \\t\\t  \\n  \"" `shouldParse` "  \n \t\t  \n  "
+      runTillEnd P.string "\"\\n\"" `shouldBe` Right "\n"
+      runTillEnd P.string "\"\\t\"" `shouldBe` Right "\t"
+      runTillEnd P.string "\"  \\n \\t\\t  \\n  \"" `shouldBe` Right "  \n \t\t  \n  "
 
     it "parses surrogate code points" $ do
-      parseTillEnd P.string "\"\\uD800\"" `shouldParse` "\xD800"
-      parseTillEnd P.string "\"\\uDFFF\"" `shouldParse` "\xDFFF"
-      parseTillEnd P.string "\"\\uDEAD\"" `shouldParse` "\xDEAD"
+      runTillEnd P.string "\"\\uD800\"" `shouldBe` Right "\xD800"
+      runTillEnd P.string "\"\\uDFFF\"" `shouldBe` Right "\xDFFF"
+      runTillEnd P.string "\"\\uDEAD\"" `shouldBe` Right "\xDEAD"
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.string "\"\" " `shouldParse` ""
+    it "consumes trailing spaces" $
+      runTillEnd P.string "\"\" " `shouldBe` Right ""
 
 
 arraySpec :: Spec
 arraySpec =
   describe "array" $ do
     it "parses the empty array" $ do
-      parseTillEnd P.array "[]" `shouldParse` []
-      parseTillEnd P.array "[ ]" `shouldParse` []
+      runTillEnd P.array "[]" `shouldBe` Right []
+      runTillEnd P.array "[ ]" `shouldBe` Right []
 
     it "parses non-empty arrays" $ do
-      parseTillEnd P.array "[null]" `shouldParse` [ Null ]
-      parseTillEnd P.array "[ null ]" `shouldParse` [ Null ]
-      parseTillEnd P.array "[ false, true ]" `shouldParse` [ Boolean False, Boolean True ]
-      parseTillEnd P.array "[ 1, 2, 3, 4, 5 ]" `shouldParse`
-        [ Number (Num Plus "1" Nothing Nothing)
-        , Number (Num Plus "2" Nothing Nothing)
-        , Number (Num Plus "3" Nothing Nothing)
-        , Number (Num Plus "4" Nothing Nothing)
-        , Number (Num Plus "5" Nothing Nothing)
-        ]
-      parseTillEnd P.array "[]" `shouldParse` []
+      runTillEnd P.array "[null]" `shouldBe` Right [ Null ]
+      runTillEnd P.array "[ null ]" `shouldBe` Right [ Null ]
+      runTillEnd P.array "[ false, true ]" `shouldBe` Right [ Boolean False, Boolean True ]
+      runTillEnd P.array "[ 1, 2, 3, 4, 5 ]" `shouldBe`
+        Right
+          [ Number (Num Plus "1" Nothing Nothing)
+          , Number (Num Plus "2" Nothing Nothing)
+          , Number (Num Plus "3" Nothing Nothing)
+          , Number (Num Plus "4" Nothing Nothing)
+          , Number (Num Plus "5" Nothing Nothing)
+          ]
 
-    it "parses nested arrays" $ do
-      parseTillEnd P.array "[[[]]]" `shouldParse` [ Array [ Array [] ] ]
+    it "parses nested arrays" $
+      runTillEnd P.array "[[[]]]" `shouldBe` Right [ Array [ Array [] ] ]
 
-    it "parses heterogeneous arrays" $ do
-      parseTillEnd P.array "[ null, false, true, 1, [], {} ]" `shouldParse`
-        [ Null
-        , Boolean False
-        , Boolean True
-        , Number (Num Plus "1" Nothing Nothing)
-        , Array []
-        , Object []
-        ]
+    it "parses heterogeneous arrays" $
+      runTillEnd P.array "[ null, false, true, 1, [], {} ]" `shouldBe`
+        Right
+          [ Null
+          , Boolean False
+          , Boolean True
+          , Number (Num Plus "1" Nothing Nothing)
+          , Array []
+          , Object []
+          ]
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.array "[] " `shouldParse` []
+    it "consumes trailing spaces" $
+      runTillEnd P.array "[] " `shouldBe` Right []
 
 
 objectSpec :: Spec
 objectSpec =
   describe "object" $ do
     it "parses the empty object" $ do
-      parseTillEnd P.object "{}" `shouldParse` []
-      parseTillEnd P.object "{ }" `shouldParse` []
+      runTillEnd P.object "{}" `shouldBe` Right []
+      runTillEnd P.object "{ }" `shouldBe` Right []
 
     it "parses non-empty objects" $ do
-      parseTillEnd P.object "{\"a\":null}" `shouldParse` [( "a", Null )]
-      parseTillEnd P.object "{ \"a\": null }" `shouldParse` [( "a", Null )]
-      parseTillEnd P.object
+      runTillEnd P.object "{\"a\":null}" `shouldBe` Right [( "a", Null )]
+      runTillEnd P.object "{ \"a\": null }" `shouldBe` Right [( "a", Null )]
+      runTillEnd P.object
         "{ \"b\": false \
         \, \"c\": true  \
         \, \"d\": 5     \
         \, \"e\": []    \
         \}              "
-        `shouldParse`
-        [ ( "b", Boolean False )
-        , ( "c", Boolean True )
-        , ( "d", Number (Num Plus "5" Nothing Nothing) )
-        , ( "e", Array [] )
-        ]
+        `shouldBe`
+          Right
+            [ ( "b", Boolean False )
+            , ( "c", Boolean True )
+            , ( "d", Number (Num Plus "5" Nothing Nothing) )
+            , ( "e", Array [] )
+            ]
 
-    it "parses nested objects" $ do
-      parseTillEnd P.object "{ \"x\": { \"y\": {} } }" `shouldParse` [( "x", Object [( "y", Object [] )] )]
+    it "parses nested objects" $
+      runTillEnd P.object "{ \"x\": { \"y\": {} } }" `shouldBe` Right [( "x", Object [( "y", Object [] )] )]
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.object "{} " `shouldParse` []
+    it "consumes trailing spaces" $
+      runTillEnd P.object "{} " `shouldBe` Right []
 
 
 valueSpec :: Spec
 valueSpec =
   describe "value" $ do
     it "parses a JSON value" $ do
-      parseTillEnd P.value "null" `shouldParse` Null
-      parseTillEnd P.value "false" `shouldParse` Boolean False
-      parseTillEnd P.value "true" `shouldParse` Boolean True
-      parseTillEnd P.value "123" `shouldParse` Number (Num Plus "123" Nothing Nothing)
-      parseTillEnd P.value "\"Hello\"" `shouldParse` String "Hello"
-      parseTillEnd P.value "[[], null]" `shouldParse` Array [ Array [], Null ]
-      parseTillEnd P.value "{ \"a\": null }" `shouldParse` Object [( "a", Null )]
+      runTillEnd P.value "null" `shouldBe` Right Null
+      runTillEnd P.value "false" `shouldBe` Right (Boolean False)
+      runTillEnd P.value "true" `shouldBe` Right (Boolean True)
+      runTillEnd P.value "123" `shouldBe` Right (Number (Num Plus "123" Nothing Nothing))
+      runTillEnd P.value "\"Hello\"" `shouldBe` Right (String "Hello")
+      runTillEnd P.value "[[], null]" `shouldBe` Right (Array [ Array [], Null ])
+      runTillEnd P.value "{ \"a\": null }" `shouldBe` Right (Object [( "a", Null )])
 
-    it "consumes trailing spaces" $ do
-      parseTillEnd P.value "null " `shouldParse` Null
-
-
-errorMessagesSpec :: Spec
-errorMessagesSpec =
-  --
-  -- Test that appropriate helpful error messages are used upon failure
-  --
-  let
-    eJsonLabels :: ET Text
-    eJsonLabels =
-      elabel "null"
-      <> elabel "false"
-      <> elabel "true"
-      <> elabel "a number"
-      <> elabel "a string"
-      <> elabel "an array"
-      <> elabel "an object"
-  in
-  describe "error messages" $ do
-    it "when failing at the top level" $ do
-      parseJson "" `shouldFailWith` err 0 (ueof <> eJsonLabels)
-
-      parseJson "nulL" `shouldFailWith` err 0 (utoks "nulL" <> eJsonLabels)
-      parseJson " nulL" `shouldFailWith` err 1 (utoks "nulL" <> eJsonLabels)
-
-      parseJson "faLse" `shouldFailWith` err 0 (utoks "faLse" <> eJsonLabels)
-      parseJson "True" `shouldFailWith` err 0 (utoks "True" <> eJsonLabels)
-      parseJson "+1." `shouldFailWith` err 0 (utoks "+1." <> eJsonLabels)
-
-    it "when failing in a string" $ do
-      parseJson "\"a" `shouldFailWith` err 2
-        ( ueof
-        <> elabel "a character" <> elabel "a closing quotation mark"
-        )
-
-      parseJson "\"a\\\"" `shouldFailWith` err 4
-        ( ueof
-        <> elabel "a character" <> elabel "a closing quotation mark"
-        )
-
-      parseJson "\"a\\x\"" `shouldFailWith` err 3
-        ( utok 'x'
-        <> elabel "an escape code"
-        )
-
-      parseJson "\"a\\u\"" `shouldFailWith` err 4
-        ( utok '"'
-        <> elabel "a hexadecimal digit"
-        )
-
-      parseJson "\"a\\u0\"" `shouldFailWith` err 5
-        ( utok '"'
-        <> elabel "a hexadecimal digit"
-        )
-
-      parseJson "\"a\\u00\"" `shouldFailWith` err 6
-        ( utok '"'
-        <> elabel "a hexadecimal digit"
-        )
-
-      parseJson "\"a\\u002\"" `shouldFailWith` err 7
-        ( utok '"'
-        <> elabel "a hexadecimal digit"
-        )
-
-      parseJson "\"a\\u002G\"" `shouldFailWith` err 7
-        ( utok 'G'
-        <> elabel "a hexadecimal digit"
-        )
-
-    it "when failing in an array" $ do
-      parseJson "[" `shouldFailWith` err 1
-        ( ueof
-        <> etok ']' <> eJsonLabels
-        )
-
-      parseJson "[," `shouldFailWith` err 1
-        ( utok ','
-        <> etok ']' <> eJsonLabels
-        )
-
-      parseJson "[,]" `shouldFailWith` err 1
-        ( utok ','
-        <> etok ']' <> eJsonLabels
-        )
-
-      parseJson "[1,]" `shouldFailWith` err 3
-        ( utok ']'
-        <> eJsonLabels
-        )
-
-    it "when failing in an object" $ do
-      parseJson "{" `shouldFailWith` err 1
-        ( ueof
-        <> etok '}' <> elabel "a string"
-        )
-
-      parseJson "{123" `shouldFailWith` err 1
-        ( utok '1'
-        <> etok '}' <> elabel "a string"
-        )
-
-      parseJson "{\"a\\x\":}" `shouldFailWith` err 4
-        ( utok 'x'
-        <> elabel "an escape code"
-        )
-
-      parseJson "{\"123\"" `shouldFailWith` err 6
-        ( ueof
-        <> etok ':'
-        )
-
-      parseJson "{\"123\":" `shouldFailWith` err 7
-        ( ueof
-        <> eJsonLabels
-        )
-
-      parseJson "{\"123\":}" `shouldFailWith` err 7
-        ( utok '}'
-        <> eJsonLabels
-        )
-
-      parseJson "{\"123\":123,}" `shouldFailWith` err 11
-        ( utok '}'
-        <> elabel "a string"
-        )
+    it "consumes trailing spaces" $
+      runTillEnd P.value "null " `shouldBe` Right Null
 
 
-parseTillEnd :: P.Parser a -> Text -> Either P.Error a
-parseTillEnd p = parse (p <* eof) ""
+problemsSpec :: Spec
+problemsSpec =
+  describe "problems" $ do
+    describe "with number fails when" $ do
+      it "sign but no digits" $
+        run P.json "-" `shouldBe`
+          Left
+            [ DeadEnd 1 2 ExpectedZero []
+            , DeadEnd 1 2 ExpectedOneToNine []
+            ]
+
+      it "a non-zero number starts with zero" $
+        run P.json "0123" `shouldBe` Left (deadEnd 1 2 ExpectedEnd)
+
+      it "decimal point is not followed by at least one digit" $
+        run P.json "0." `shouldBe` Left (deadEnd 1 3 ExpectedFractionDigit)
+
+      it "e is not followed by at least one digit" $ do
+        run P.json "1e" `shouldBe` Left (deadEnd 1 3 ExpectedExponentDigit)
+        run P.json "1e-" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
+        run P.json "1e+" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
+
+    describe "with string fails when" $ do
+      it "does not end with a closing quotation mark" $
+        run P.json "\"ab" `shouldBe`
+          Left
+            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
+            ]
+
+      it "does not recognize a character" $
+        run P.json "\"ab\x19\"" `shouldBe`
+          --
+          -- A better error might indicate that
+          -- \x19 is an unexpected character.
+          --
+          Left
+            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
+            ]
+
+      it "an escape is not followed by a valid character" $
+        run P.json "\"\\a\"" `shouldBe`
+          Left
+            [ DeadEnd 1 3 (ExpectedChar '"')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar '\\')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar '/')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'b')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'f')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'n')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'r')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 't')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'u')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+      it "Unicode escape doesn't have 4 hexadecimal digits" $ do
+        run P.json "\"ab\\u\"" `shouldBe`
+          Left
+            [ DeadEnd 1 6 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+        run P.json "\"ab\\u1\"" `shouldBe`
+          Left
+            [ DeadEnd 1 7 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+        run P.json "\"ab\\u12\"" `shouldBe`
+          Left
+            [ DeadEnd 1 8 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+        run P.json "\"ab\\u123\"" `shouldBe`
+          Left
+            [ DeadEnd 1 9 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
 
 
---
--- nst/JSONTestSuite
---
--- https://github.com/nst/JSONTestSuite
---
+deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]
+deadEnd row col x = [ DeadEnd row col x [] ]
 
 
-nstJsonTestSuiteSpec :: Spec
-nstJsonTestSuiteSpec = do
-  maybeDir <- runIO $ lookupEnv "JSON_TEST_SUITE"
-  case maybeDir of
-    Just dir ->
-      buildNstJsonTestSuiteSpec dir
-
-    Nothing ->
-      it "skips nst/JSONTestSuite" $ do
-        pendingWith "set JSON_TEST_SUITE to run nst/JSONTestSuite"
-
-
-buildNstJsonTestSuiteSpec :: FilePath -> Spec
-buildNstJsonTestSuiteSpec dir = do
-  files <- runIO $ sortOn id . filter (".json" `isSuffixOf`) <$> listDirectory dir
-  describe "nst/JSONTestSuite" $
-    mapM_ (oneTestCase dir) files
-
-
-oneTestCase :: FilePath -> FilePath -> Spec
-oneTestCase dir name = do
-  result <- runIO $ getFileContents (dir </> name)
-  case name of
-    'y' : '_' : _ -> yTestCase name result
-    'n' : '_' : _ -> nTestCase name result
-    'i' : '_' : _ -> iTestCase name result
-    _ -> it name $ expectationFailure $ "unexpected filename: " ++ name
-
-
-yTestCase :: FilePath -> Either UnicodeException Text -> Spec
-yTestCase name (Right content) = it ("parses " ++ name) $ parseJson `shouldSucceedOn` content
-yTestCase name (Left e) = it name $ unexpectedUtf8DecodeError e
-
-
-nTestCase :: FilePath -> Either UnicodeException Text -> Spec
-nTestCase name (Right content) = it ("does not parse " ++ name) $ parseJson `shouldFailOn` content
-nTestCase name (Left e) =
-  let
-    containsOneOf :: FilePath -> [String] -> Bool
-    containsOneOf s = any (`isInfixOf` s)
-
-    invalidUtf8Substrings :: [String]
-    invalidUtf8Substrings =
-      [ "invalid-utf8"
-      , "invalid_utf8"
-      , "invalid-utf-8"
-      , "incomplete_UTF8"
-      , "lone_continuation_byte"
-      , "single_eacute"
-      ]
-  in
-  if name `containsOneOf` invalidUtf8Substrings then
-    it ("expects UTF-8 decode error for " ++ name) pass
-
-  else
-    it name $ unexpectedUtf8DecodeError e
-
-
-iTestCase :: FilePath -> Either UnicodeException Text -> Spec
-iTestCase name (Right content) =
-  if "i_structure_UTF-8_BOM_empty_object" `isPrefixOf` name then
-    it ("does not parse " ++ name) $
-      parseJson `shouldFailOn` content
-
-  else
-    it ("parses " ++ name) $
-      parseJson `shouldSucceedOn` content
-
-iTestCase name (Left e) =
-  if "i_string" `isPrefixOf` name then
-    it ("expects UTF-8 decode error for " ++ name) pass
-
-  else
-    it name $ unexpectedUtf8DecodeError e
-
-
-pass :: Expectation
-pass = return ()
-
-
-unexpectedUtf8DecodeError :: UnicodeException -> Expectation
-unexpectedUtf8DecodeError e = expectationFailure ("unexpected UTF-8 decode error " ++ show e)
-
-
-parseJson :: Text -> Either P.Error Json
-parseJson = parse P.json ""
-
-
-getFileContents :: FilePath -> IO (Either UnicodeException Text)
-getFileContents f = TE.decodeUtf8' <$> BS.readFile f
+runTillEnd :: Parser context Problem a -> Text -> Either [DeadEnd context Problem] a
+runTillEnd p = run (p |. end ExpectedEnd)

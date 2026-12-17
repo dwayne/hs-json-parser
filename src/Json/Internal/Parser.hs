@@ -1,58 +1,79 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- | For internal use only.
 module Json.Internal.Parser
-    ( Parser, Error
-    , json, value
-    , null, false, true, boolean
-    , number
-    , string
-    , array
-    , object
-    , oneOrMoreWhitespaces
-    ) where
+  ( Parser, Context(..), Problem(..)
+  , json, value
+  , null, false, true, boolean
+  , number
+  , string
+  , array
+  , object
+  ) where
 
 import qualified Data.Char as Char
 import qualified Data.Text as T
-import qualified Text.Megaparsec.Char as Char
-import qualified Text.Megaparsec.Char.Lexer as L
+import qualified Parser.Advanced as P
 
-import Control.Applicative ((<|>), empty)
-import Control.Monad (void)
+import Control.Monad ((<$!>))
 import Data.Text (Text)
-import Data.Void (Void)
 import Json.Internal.Json
+import Parser.Advanced ((|>), (|=), (|.), (<|>), Sequence(..), succeed)
 import Prelude hiding (null)
-import Text.Megaparsec
-  ( (<?>)
-  , Parsec, ParseErrorBundle
-  , between, choice, eof, many, notFollowedBy, satisfy, sepBy, takeWhileP, takeWhile1P
-  )
-import Text.Megaparsec.Char (alphaNumChar, char)
 
 
-type Parser = Parsec Void Text
+type Parser a = P.Parser Context Problem a
 
 
-type Error = ParseErrorBundle Text Void
+data Context
+  = InString
+  | InEscaped
+  deriving (Eq, Show)
+
+
+data Problem
+  = ExpectedNull
+  | ExpectedFalse
+  | ExpectedTrue
+  | ExpectedLeadingMinus
+  | ExpectedZero
+  | ExpectedOneToNine
+  | ExpectedFractionDigit
+  | ExpectedExponentPlus
+  | ExpectedExponentMinus
+  | ExpectedExponentDigit
+  | ExpectedOpenQuotationMark
+  | ExpectedCloseQuotationMark
+  | ExpectedUnescaped
+  | ExpectedEscape
+  | ExpectedHexDigit
+  | ExpectedChar Char
+  | ExpectedLeftSquareBracket
+  | ExpectedElementSeparator
+  | ExpectedRightSquareBracket
+  | ExpectedLeftCurlyBracket
+  | ExpectedFieldSeparator
+  | ExpectedNameSeparator
+  | ExpectedRightCurlyBracket
+  | ExpectedEnd
+  deriving (Eq, Show)
 
 
 
 -- Json
 
 
-
 json :: Parser Json
-json = zeroOrMoreWhitespaces *> value <* eof
-  where
-    zeroOrMoreWhitespaces :: Parser Text
-    zeroOrMoreWhitespaces = takeWhileP Nothing isSpace
+json =
+  succeed id
+    |. ws
+    |= value
+    |. end
 
 
 value :: Parser Json
 value =
-  choice
-    [ Null <$ null
+  P.oneOf
+    [ null
     , Boolean <$> boolean
     , Number <$> number
     , String <$> string
@@ -65,17 +86,16 @@ value =
 -- Literals
 
 
-
-null :: Parser Text
-null = keyword "null" <?> "null"
+null :: Parser Json
+null = Null <$ lexeme (literal ExpectedNull "null")
 
 
 false :: Parser Bool
-false = False <$ keyword "false" <?> "false"
+false = False <$ lexeme (literal ExpectedFalse "false")
 
 
 true :: Parser Bool
-true = True <$ keyword "true" <?> "true"
+true = True <$ lexeme (literal ExpectedTrue "true")
 
 
 boolean :: Parser Bool
@@ -84,7 +104,6 @@ boolean = false <|> true
 
 
 -- Numbers
-
 
 
 number :: Parser Number
@@ -105,54 +124,79 @@ number =
   -- e    = %x65 / %x45   ; e E
   -- plus = %x2B          ; +
   --
-  lexeme (Num <$> leadingSign <*> naturalNumber <*> optional fractionalPart <*> optional exponentPart) <?> "a number"
+  succeed Num
+    |= leadingSign
+    |= naturalNumber
+    |= P.optional fractionalPart
+    |= P.optional exponentPart
+    |> lexeme
   where
     leadingSign :: Parser Sign
-    leadingSign = minus <|> pure Plus
+    leadingSign = minus ExpectedLeadingMinus <|> succeed Plus
 
     naturalNumber :: Parser Text
     naturalNumber = zero <|> positiveNumber
 
     zero :: Parser Text
-    zero = Char.string "0"
+    zero = getChompedText (P.chompIf ExpectedZero (== '0'))
 
     positiveNumber :: Parser Text
-    positiveNumber = T.cons <$> oneToNine <*> zeroOrMoreDigits
+    positiveNumber =
+      succeed ()
+        |. oneToNine
+        |. zeroOrMoreDigits
+        |> getChompedText
 
-    oneToNine :: Parser Char
-    oneToNine = satisfy isNonZeroDigit
+    oneToNine :: Parser ()
+    oneToNine = P.chompIf ExpectedOneToNine isNonZeroDigit
 
     isNonZeroDigit :: Char -> Bool
     isNonZeroDigit ch = Char.isDigit ch && ch /= '0'
 
-    zeroOrMoreDigits :: Parser Text
-    zeroOrMoreDigits = takeWhileP (Just "digit") Char.isDigit
+    zeroOrMoreDigits :: Parser ()
+    zeroOrMoreDigits = P.chompWhile Char.isDigit
 
     fractionalPart :: Parser Text
-    fractionalPart = char '.' *> oneOrMoreDigits
+    fractionalPart =
+      succeed id
+        |. decimalPoint
+        |= getChompedText (P.chompOneOrMore ExpectedFractionDigit Char.isDigit)
+
+    decimalPoint :: Parser ()
+    decimalPoint =
+      --
+      -- This doesn't progress when it fails and since the fractional part
+      -- is optional the problem we give it will NEVER be seen.
+      --
+      P.chompIf (ExpectedChar '.') (== '.')
 
     exponentPart :: Parser (Sign, Text)
-    exponentPart = (,) <$ e <*> exponentSign <*> oneOrMoreDigits
+    exponentPart =
+      succeed (,)
+        |. e
+        |= exponentSign
+        |= getChompedText (P.chompOneOrMore ExpectedExponentDigit Char.isDigit)
 
-    e :: Parser Char
-    e = char 'E' <|> char 'e'
+    e :: Parser ()
+    e =
+      --
+      -- This doesn't progress when it fails and since the exponent part
+      -- is optional the problem we give it will NEVER be seen.
+      --
+      P.chompIf (ExpectedChar 'e') (\ch -> ch == 'e' || ch == 'E')
 
     exponentSign :: Parser Sign
-    exponentSign = minus <|> plus <|> pure Plus
+    exponentSign = minus ExpectedExponentMinus <|> plus <|> succeed Plus
 
-    minus :: Parser Sign
-    minus = Minus <$ char '-'
+    minus :: Problem -> Parser Sign
+    minus x = Minus <$ symbol x "-"
 
     plus :: Parser Sign
-    plus = Plus <$ char '+'
-
-    oneOrMoreDigits :: Parser Text
-    oneOrMoreDigits = takeWhile1P (Just "digit") Char.isDigit
+    plus = Plus <$ symbol ExpectedExponentPlus "+"
 
 
 
 -- Strings
-
 
 
 string :: Parser Text
@@ -178,22 +222,28 @@ string =
   --
   -- unescaped = %x20-21 / %x23-5B / %x5D-10FFFF
   --
-  lexeme (between beginString endString characters) <?> "a string"
+  succeed id
+    |. beginString
+    |= P.inContext InString restString
+    |> lexeme
   where
-    beginString :: Parser Char
-    beginString = quotationMark <?> "an opening quotation mark"
+    restString :: Parser Text
+    restString = characters |. endString
 
-    endString :: Parser Char
-    endString = quotationMark <?> "a closing quotation mark"
+    beginString :: Parser ()
+    beginString = P.chompIf ExpectedOpenQuotationMark (== quotationMarkChar)
+
+    endString :: Parser ()
+    endString = P.chompIf ExpectedCloseQuotationMark (== quotationMarkChar)
 
     characters :: Parser Text
-    characters = T.pack <$> many character
+    characters = T.pack <$> P.zeroOrMore character
 
     character :: Parser Char
-    character = unescaped <|> escaped <?> "a character"
+    character = unescaped <|> escaped
 
     unescaped :: Parser Char
-    unescaped = satisfy isUnescaped
+    unescaped = P.charIf ExpectedUnescaped isUnescaped
 
     isUnescaped :: Char -> Bool
     isUnescaped ch =
@@ -203,20 +253,24 @@ string =
       && ch /= reverseSolidusChar
 
     escaped :: Parser Char
-    escaped = reverseSolidus *> escapeCode
+    escaped = escape *> P.inContext InEscaped escapeCode
+
+    escape :: Parser ()
+    escape = P.chompIf ExpectedEscape (== '\x5C')
 
     escapeCode :: Parser Char
-    escapeCode = choice
-      [ quotationMark
-      , reverseSolidus
-      , solidus
-      , backspace
-      , formFeed
-      , lineFeed
-      , carriageReturn
-      , tab
-      , unicodeEscape
-      ] <?> "an escape code"
+    escapeCode =
+      P.oneOf
+        [ quotationMark
+        , reverseSolidus
+        , solidus
+        , backspace
+        , formFeed
+        , lineFeed
+        , carriageReturn
+        , tab
+        , unicodeEscape
+        ]
 
     quotationMark :: Parser Char
     quotationMark = char quotationMarkChar
@@ -234,22 +288,33 @@ string =
     solidus = char '/'
 
     backspace :: Parser Char
-    backspace = '\x08' <$ char 'b'
+    backspace =
+      '\x08' <$ chompChar 'b'
 
     formFeed :: Parser Char
-    formFeed = '\x0C' <$ char 'f'
+    formFeed =
+      '\x0C' <$ chompChar 'f'
 
     lineFeed :: Parser Char
-    lineFeed = '\x0A' <$ char 'n'
+    lineFeed =
+      '\x0A' <$ chompChar 'n'
 
     carriageReturn :: Parser Char
-    carriageReturn = '\x0D' <$ char 'r'
+    carriageReturn =
+      '\x0D' <$ chompChar 'r'
 
     tab :: Parser Char
-    tab = '\x09' <$ char 't'
+    tab =
+      '\x09' <$ chompChar 't'
 
     unicodeEscape :: Parser Char
-    unicodeEscape = fromCodePoint <$ char 'u' <*> hexDigit <*> hexDigit <*> hexDigit <*> hexDigit
+    unicodeEscape =
+      succeed fromCodePoint
+        |. chompChar 'u'
+        |= hexDigit
+        |= hexDigit
+        |= hexDigit
+        |= hexDigit
 
     fromCodePoint :: Char -> Char -> Char -> Char -> Char
     fromCodePoint a b c d =
@@ -274,120 +339,106 @@ string =
       Char.chr n
 
     hexDigit :: Parser Char
-    hexDigit = satisfy Char.isHexDigit <?> "a hexadecimal digit"
+    hexDigit = P.charIf ExpectedHexDigit Char.isHexDigit
 
+    char :: Char -> Parser Char
+    char ch = P.charIf (ExpectedChar ch) (== ch)
 
-
--- Structural characters
-
-
-
-beginArray :: Parser Text
-beginArray =
-  symbol "[" -- left square bracket
-
-
-endArray :: Parser Text
-endArray =
-  symbol "]" -- right square bracket
-
-
-valueSeparator :: Parser Text
-valueSeparator =
-  symbol "," -- comma
-
-
-beginObject :: Parser Text
-beginObject =
-  symbol "{" -- left curly bracket
-
-
-endObject :: Parser Text
-endObject =
-  symbol "}" -- right curly bracket
-
-
-nameSeparator :: Parser Text
-nameSeparator =
-  symbol ":" -- colon
+    chompChar :: Char -> Parser ()
+    chompChar ch = P.chompIf (ExpectedChar ch) (== ch)
 
 
 
 -- Arrays
 
 
-
 array :: Parser Array
 array =
   --
-  -- array = begin-array [ value *( value-separator value ) ] end-array
+  -- array = begin-array [ value *( element-separator value ) ] end-array
   --
-  between beginArray endArray (value `sepBy` valueSeparator) <?> "an array"
+  lexeme $ P.sequenceOf $
+    Sequence
+      { seqStart = P.Token "[" ExpectedLeftSquareBracket    -- begin-array
+      , seqSeparator = P.Token "," ExpectedElementSeparator -- element-separator
+      , seqEnd = P.Token "]" ExpectedRightSquareBracket     -- end-array
+      , seqSpaces = ws
+      , seqItem = value
+      , seqTrailing = P.Forbidden
+      }
 
 
 
 -- Objects
 
 
-
 object :: Parser Object
 object =
   --
-  -- object = begin-object [ member *( value-separator member ) ] end-object
+  -- object = begin-object [ member *( field-separator member ) ] end-object
   -- member = string name-separator value
   --
-  between beginObject endObject (member `sepBy` valueSeparator) <?> "an object"
+  lexeme $ P.sequenceOf $
+    Sequence
+      { seqStart = P.Token "{" ExpectedLeftCurlyBracket   -- begin-object
+      , seqSeparator = P.Token "," ExpectedFieldSeparator -- field-separator
+      , seqEnd = P.Token "}" ExpectedRightCurlyBracket    -- end-object
+      , seqSpaces = ws
+      , seqItem = member
+      , seqTrailing = P.Forbidden
+      }
   where
     member :: Parser (Text, Json)
-    member = (,) <$> string <* nameSeparator <*> value
+    member =
+      succeed (,)
+        |= string
+        |. lexeme nameSeparator
+        |= value
 
-
-
--- Lexeme parsers
-
-
-
-keyword :: Text -> Parser Text
-keyword kw = lexeme (Char.string kw <* notFollowedBy alphaNumChar)
-
-
-symbol :: Text -> Parser Text
-symbol = L.symbol sc
-
-
-lexeme :: Parser a -> Parser a
-lexeme = L.lexeme sc
-
-
-sc :: Parser ()
-sc = L.space oneOrMoreWhitespaces empty empty
-
-
-oneOrMoreWhitespaces :: Parser ()
-oneOrMoreWhitespaces =
-  --
-  -- ws = 1*(
-  --   %x20 / ; Space
-  --   %x09 / ; Horizontal tab
-  --   %x0A / ; Line feed or New line
-  --   %x0D   ; Carriage return
-  -- )
-  --
-  void $ takeWhile1P (Just "white space") isSpace
-
-
-isSpace :: Char -> Bool
-isSpace ch =
-     ch == '\x20'
-  || ch == '\x09'
-  || ch == '\x0A'
-  || ch == '\x0D'
+    nameSeparator :: Parser ()
+    nameSeparator = P.chompIf ExpectedNameSeparator (== ':')
 
 
 
 -- Helpers
 
 
+symbol :: Problem -> Text -> Parser ()
+symbol x t = P.symbol (P.Token t x)
 
-optional :: Parser a -> Parser (Maybe a)
-optional p = (Just <$> p) <|> pure Nothing
+
+literal :: Problem -> Text -> Parser ()
+literal x t = P.keyword Char.isAlphaNum (P.Token t x)
+
+
+lexeme :: Parser a -> Parser a
+lexeme = P.lexeme ws
+
+
+ws :: Parser ()
+ws =
+  --
+  -- ws = *(
+  --   %x20 / ; Space
+  --   %x09 / ; Horizontal tab
+  --   %x0A / ; Line feed or New line
+  --   %x0D   ; Carriage return
+  -- )
+  --
+  P.chompWhile isSpace
+  where
+    isSpace :: Char -> Bool
+    isSpace ch =
+         ch == '\x20'
+      || ch == '\x09'
+      || ch == '\x0A'
+      || ch == '\x0D'
+
+
+getChompedText :: Parser a -> Parser Text
+getChompedText =
+  (T.copy <$!>) . P.getChompedText
+
+
+end :: Parser ()
+end = P.end ExpectedEnd
