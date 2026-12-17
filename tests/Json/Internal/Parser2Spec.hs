@@ -23,6 +23,7 @@ spec =
     arraySpec
     objectSpec
     valueSpec
+    problemsSpec
 
 
 nullSpec :: Spec
@@ -35,7 +36,7 @@ nullSpec =
       runTillEnd P.null "Null" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
       runTillEnd P.null "nullish" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
 
-    it "does not parse the empty string" $ do
+    it "does not parse the empty string" $
       runTillEnd P.null "" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
 
     it "consumes trailing spaces" $
@@ -52,10 +53,10 @@ falseSpec =
       runTillEnd P.false "False" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
       runTillEnd P.false "falsey" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
 
-    it "does not parse the empty string" $ do
+    it "does not parse the empty string" $
       runTillEnd P.false "" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.false "false " `shouldBe` Right False
 
 
@@ -69,10 +70,10 @@ trueSpec =
       runTillEnd P.true "True" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
       runTillEnd P.true "trueish" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
 
-    it "does not parse the empty string" $ do
+    it "does not parse the empty string" $
       runTillEnd P.true "" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.true "true " `shouldBe` Right True
 
 
@@ -83,7 +84,7 @@ booleanSpec =
       runTillEnd P.boolean "true" `shouldBe` Right True
       runTillEnd P.boolean "false" `shouldBe` Right False
 
-    it "does not parse the empty string" $ do
+    it "does not parse the empty string" $
       runTillEnd P.boolean "" `shouldBe`
         Left
           [ DeadEnd 1 1 ExpectedFalse []
@@ -98,10 +99,10 @@ booleanSpec =
 numberSpec :: Spec
 numberSpec =
   describe "number" $ do
-    it "parses zero" $ do
+    it "parses zero" $
       runTillEnd P.number "0" `shouldBe` Right (Num Plus "0" Nothing Nothing)
 
-    it "parses negative zero" $ do
+    it "parses negative zero" $
       runTillEnd P.number "-0" `shouldBe` Right (Num Minus "0" Nothing Nothing)
 
     it "parses positive integers" $ do
@@ -150,21 +151,21 @@ numberSpec =
       runTillEnd P.number "123.456E00" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Plus, "00")))
       runTillEnd P.number "123.456E-0" `shouldBe` Right (Num Plus "123" (Just "456") (Just (Minus, "0")))
 
-    it "does not parse the empty string" $ do
+    it "does not parse the empty string" $
       runTillEnd P.number "" `shouldBe`
         Left
           [ DeadEnd 1 1 ExpectedZero []
           , DeadEnd 1 1 ExpectedOneToNine []
           ]
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.number "0 " `shouldBe` Right (Num Plus "0" Nothing Nothing)
 
 
 stringSpec :: Spec
 stringSpec =
   describe "string" $ do
-    it "parses the empty string" $ do
+    it "parses the empty string" $
       runTillEnd P.string "\"\"" `shouldBe` Right ""
 
     it "parses one or more spaces" $ do
@@ -172,7 +173,7 @@ stringSpec =
       runTillEnd P.string "\"  \"" `shouldBe` Right "  "
       runTillEnd P.string "\"   \"" `shouldBe` Right "   "
 
-    it "parses unescaped characters" $ do
+    it "parses unescaped characters" $
       runTillEnd P.string "\"abcdef0123ABC!@#$%\"" `shouldBe` Right "abcdef0123ABC!@#$%"
 
     it "parses escaped characters" $ do
@@ -206,7 +207,7 @@ stringSpec =
       runTillEnd P.string "\"\\uDFFF\"" `shouldBe` Right "\xDFFF"
       runTillEnd P.string "\"\\uDEAD\"" `shouldBe` Right "\xDEAD"
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.string "\"\" " `shouldBe` Right ""
 
 
@@ -230,10 +231,10 @@ arraySpec =
           , Number (Num Plus "5" Nothing Nothing)
           ]
 
-    it "parses nested arrays" $ do
+    it "parses nested arrays" $
       runTillEnd P.array "[[[]]]" `shouldBe` Right [ Array [ Array [] ] ]
 
-    it "parses heterogeneous arrays" $ do
+    it "parses heterogeneous arrays" $
       runTillEnd P.array "[ null, false, true, 1, [], {} ]" `shouldBe`
         Right
           [ Null
@@ -244,7 +245,7 @@ arraySpec =
           , Object []
           ]
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.array "[] " `shouldBe` Right []
 
 
@@ -272,10 +273,10 @@ objectSpec =
             , ( "e", Array [] )
             ]
 
-    it "parses nested objects" $ do
+    it "parses nested objects" $
       runTillEnd P.object "{ \"x\": { \"y\": {} } }" `shouldBe` Right [( "x", Object [( "y", Object [] )] )]
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.object "{} " `shouldBe` Right []
 
 
@@ -291,8 +292,31 @@ valueSpec =
       runTillEnd P.value "[[], null]" `shouldBe` Right (Array [ Array [], Null ])
       runTillEnd P.value "{ \"a\": null }" `shouldBe` Right (Object [( "a", Null )])
 
-    it "consumes trailing spaces" $ do
+    it "consumes trailing spaces" $
       runTillEnd P.value "null " `shouldBe` Right Null
+
+
+problemsSpec :: Spec
+problemsSpec =
+  describe "problems" $ do
+    describe "with number fails when" $ do
+      it "sign but no digits" $
+        runTillEnd P.json "-" `shouldBe`
+          Left
+            [ DeadEnd 1 2 ExpectedZero []
+            , DeadEnd 1 2 ExpectedOneToNine []
+            ]
+
+      it "a non-zero number starts with zero" $
+        runTillEnd P.json "0123" `shouldBe` Left (deadEnd 1 2 ExpectedEnd)
+
+      it "decimal point is not followed by at least one digit" $
+        runTillEnd P.json "0." `shouldBe` Left (deadEnd 1 3 ExpectedFractionDigit)
+
+      it "e is not followed by at least one digit" $ do
+        runTillEnd P.json "1e" `shouldBe` Left (deadEnd 1 3 ExpectedExponentDigit)
+        runTillEnd P.json "1e-" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
+        runTillEnd P.json "1e+" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]

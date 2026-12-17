@@ -31,7 +31,7 @@ data Problem
   | ExpectedTrue
   | ExpectedZero
   | ExpectedOneToNine
-  | ExpectedDecimalPoint
+  | ExpectedFractionDigit
   | ExpectedExponentPlus
   | ExpectedExponentMinus
   | ExpectedExponentDigit
@@ -153,21 +153,29 @@ number =
     fractionalPart :: Parser Text
     fractionalPart =
       succeed id
-        |. symbol ExpectedDecimalPoint "."
-        |= getChompedText oneOrMoreDigits
+        |. decimalPoint
+        |= getChompedText (P.chompOneOrMore ExpectedFractionDigit Char.isDigit)
+
+    decimalPoint :: Parser ()
+    decimalPoint =
+      --
+      -- This doesn't progress when it fails and since the fractional part
+      -- is optional the problem we give it will NEVER be seen.
+      --
+      P.chompIf (ExpectedChar '.') (== '.')
 
     exponentPart :: Parser (Sign, Text)
     exponentPart =
       succeed (,)
         |. e
         |= exponentSign
-        |= getChompedText oneOrMoreDigits
+        |= getChompedText (P.chompOneOrMore ExpectedExponentDigit Char.isDigit)
 
     e :: Parser ()
     e =
       --
-      -- It doesn't matter the problem we give it since it will
-      -- NEVER be seen due to the exponentPart being optional.
+      -- This doesn't progress when it fails and since the exponent part
+      -- is optional the problem we give it will NEVER be seen.
       --
       P.chompIf (ExpectedChar 'e') (\ch -> ch == 'e' || ch == 'E')
 
@@ -179,9 +187,6 @@ number =
 
     plus :: Parser Sign
     plus = Plus <$ symbol ExpectedExponentPlus "+"
-
-    oneOrMoreDigits :: Parser ()
-    oneOrMoreDigits = P.chompOneOrMore ExpectedExponentDigit Char.isDigit
 
 
 
