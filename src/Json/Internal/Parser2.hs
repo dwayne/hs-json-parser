@@ -34,6 +34,7 @@ data Problem
   = ExpectedNull
   | ExpectedFalse
   | ExpectedTrue
+  | ExpectedLeadingMinus
   | ExpectedZero
   | ExpectedOneToNine
   | ExpectedFractionDigit
@@ -131,7 +132,7 @@ number =
     |> lexeme
   where
     leadingSign :: Parser Sign
-    leadingSign = minus <|> succeed Plus
+    leadingSign = minus ExpectedLeadingMinus <|> succeed Plus
 
     naturalNumber :: Parser Text
     naturalNumber = zero <|> positiveNumber
@@ -185,10 +186,10 @@ number =
       P.chompIf (ExpectedChar 'e') (\ch -> ch == 'e' || ch == 'E')
 
     exponentSign :: Parser Sign
-    exponentSign = minus <|> plus <|> succeed Plus
+    exponentSign = minus ExpectedExponentMinus <|> plus <|> succeed Plus
 
-    minus :: Parser Sign
-    minus = Minus <$ symbol ExpectedExponentMinus "-"
+    minus :: Problem -> Parser Sign
+    minus x = Minus <$ symbol x "-"
 
     plus :: Parser Sign
     plus = Plus <$ symbol ExpectedExponentPlus "+"
