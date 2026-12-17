@@ -1,6 +1,5 @@
--- | For internal use only.
+-- | A data structure for working with JSON values in Haskell.
 --
--- A data structure for working with JSON values in Haskell.
 module Json.Internal.Json
   ( Json(..)
   , Number(..), Sign(..)
