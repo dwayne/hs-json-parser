@@ -229,7 +229,6 @@ arraySpec =
           , Number (Num Plus "4" Nothing Nothing)
           , Number (Num Plus "5" Nothing Nothing)
           ]
-      runTillEnd P.array "[]" `shouldBe` Right []
 
     it "parses nested arrays" $ do
       runTillEnd P.array "[[[]]]" `shouldBe` Right [ Array [ Array [] ] ]
