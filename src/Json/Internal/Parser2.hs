@@ -26,9 +26,11 @@ type Parser a = P.Parser Void Problem a
 
 
 data Problem
-  = ExpectedToken Text
+  = ExpectedNull
+  | ExpectedFalse
+  | ExpectedTrue
+  | ExpectedToken Text
   | ExpectedSymbol Text
-  | ExpectedLiteral Text
   | ExpectedZero
   | ExpectedOneToNine
   | ExpectedDigit
@@ -62,14 +64,15 @@ json =
 
 
 value :: Parser Json
-value = P.oneOf
-  [ null
-  , Boolean <$> boolean
-  , Number <$> number
-  , String <$> string
-  , Array <$> array
-  , Object <$> object
-  ]
+value =
+  P.oneOf
+    [ null
+    , Boolean <$> boolean
+    , Number <$> number
+    , String <$> string
+    , Array <$> array
+    , Object <$> object
+    ]
 
 
 
@@ -77,15 +80,15 @@ value = P.oneOf
 
 
 null :: Parser Json
-null = Null <$ lexeme (literal "null")
+null = Null <$ lexeme (literal ExpectedNull "null")
 
 
 false :: Parser Bool
-false = False <$ lexeme (literal "false")
+false = False <$ lexeme (literal ExpectedFalse "false")
 
 
 true :: Parser Bool
-true = True <$ lexeme (literal "true")
+true = True <$ lexeme (literal ExpectedTrue "true")
 
 
 boolean :: Parser Bool
@@ -389,8 +392,8 @@ symbol :: Text -> Parser ()
 symbol t = P.symbol (P.Token t (ExpectedSymbol t))
 
 
-literal :: Text -> Parser ()
-literal t = P.keyword Char.isAlphaNum (P.Token t (ExpectedLiteral t))
+literal :: Problem -> Text -> Parser ()
+literal x t = P.keyword Char.isAlphaNum (P.Token t x)
 
 
 lexeme :: Parser a -> Parser a

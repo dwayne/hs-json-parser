@@ -31,9 +31,12 @@ nullSpec =
     it "parses \"null\"" $ do
       runTillEnd P.null "null" `shouldBe` Right Null
 
-      runTillEnd P.null "NULL" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "null"))
-      runTillEnd P.null "Null" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "null"))
-      runTillEnd P.null "nullish" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "null"))
+      runTillEnd P.null "NULL" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
+      runTillEnd P.null "Null" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
+      runTillEnd P.null "nullish" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
+
+    it "does not parse the empty string" $ do
+      runTillEnd P.null "" `shouldBe` Left (deadEnd 1 1 ExpectedNull)
 
     it "consumes trailing spaces" $
       runTillEnd P.null "null " `shouldBe` Right Null
@@ -45,9 +48,12 @@ falseSpec =
     it "parses \"false\"" $ do
       runTillEnd P.false "false" `shouldBe` Right False
 
-      runTillEnd P.false "FALSE" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "false"))
-      runTillEnd P.false "False" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "false"))
-      runTillEnd P.false "falsey" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "false"))
+      runTillEnd P.false "FALSE" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
+      runTillEnd P.false "False" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
+      runTillEnd P.false "falsey" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
+
+    it "does not parse the empty string" $ do
+      runTillEnd P.false "" `shouldBe` Left (deadEnd 1 1 ExpectedFalse)
 
     it "consumes trailing spaces" $ do
       runTillEnd P.false "false " `shouldBe` Right False
@@ -59,9 +65,12 @@ trueSpec =
     it "parses \"true\"" $ do
       runTillEnd P.true "true" `shouldBe` Right True
 
-      runTillEnd P.true "TRUE" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "true"))
-      runTillEnd P.true "True" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "true"))
-      runTillEnd P.true "trueish" `shouldBe` Left (deadEnd 1 1 (ExpectedLiteral "true"))
+      runTillEnd P.true "TRUE" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
+      runTillEnd P.true "True" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
+      runTillEnd P.true "trueish" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
+
+    it "does not parse the empty string" $ do
+      runTillEnd P.true "" `shouldBe` Left (deadEnd 1 1 ExpectedTrue)
 
     it "consumes trailing spaces" $ do
       runTillEnd P.true "true " `shouldBe` Right True
@@ -73,6 +82,13 @@ booleanSpec =
     it "parses \"true\" or \"false\"" $ do
       runTillEnd P.boolean "true" `shouldBe` Right True
       runTillEnd P.boolean "false" `shouldBe` Right False
+
+    it "does not parse the empty string" $ do
+      runTillEnd P.boolean "" `shouldBe`
+        Left
+          [ DeadEnd 1 1 ExpectedFalse []
+          , DeadEnd 1 1 ExpectedTrue []
+          ]
 
     it "consumes trailing spaces" $ do
       runTillEnd P.boolean "true " `shouldBe` Right True
