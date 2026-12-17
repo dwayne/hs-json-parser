@@ -301,32 +301,32 @@ problemsSpec =
   describe "problems" $ do
     describe "with number fails when" $ do
       it "sign but no digits" $
-        runTillEnd P.json "-" `shouldBe`
+        run P.json "-" `shouldBe`
           Left
             [ DeadEnd 1 2 ExpectedZero []
             , DeadEnd 1 2 ExpectedOneToNine []
             ]
 
       it "a non-zero number starts with zero" $
-        runTillEnd P.json "0123" `shouldBe` Left (deadEnd 1 2 ExpectedEnd)
+        run P.json "0123" `shouldBe` Left (deadEnd 1 2 ExpectedEnd)
 
       it "decimal point is not followed by at least one digit" $
-        runTillEnd P.json "0." `shouldBe` Left (deadEnd 1 3 ExpectedFractionDigit)
+        run P.json "0." `shouldBe` Left (deadEnd 1 3 ExpectedFractionDigit)
 
       it "e is not followed by at least one digit" $ do
-        runTillEnd P.json "1e" `shouldBe` Left (deadEnd 1 3 ExpectedExponentDigit)
-        runTillEnd P.json "1e-" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
-        runTillEnd P.json "1e+" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
+        run P.json "1e" `shouldBe` Left (deadEnd 1 3 ExpectedExponentDigit)
+        run P.json "1e-" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
+        run P.json "1e+" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
 
     describe "with string fails when" $ do
       it "does not end with a closing quotation mark" $
-        runTillEnd P.json "\"ab" `shouldBe`
+        run P.json "\"ab" `shouldBe`
           Left
             [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
             ]
 
       it "does not recognize a character" $
-        runTillEnd P.json "\"ab\x19\"" `shouldBe`
+        run P.json "\"ab\x19\"" `shouldBe`
           --
           -- A better error might indicate that
           -- \x19 is an unexpected character.
@@ -336,7 +336,7 @@ problemsSpec =
             ]
 
       it "an escape is not followed by a valid character" $
-        runTillEnd P.json "\"\\a\"" `shouldBe`
+        run P.json "\"\\a\"" `shouldBe`
           Left
             [ DeadEnd 1 3 (ExpectedChar '"')
                 [ Located 1 3 InEscaped
@@ -377,7 +377,7 @@ problemsSpec =
             ]
 
       it "Unicode escape doesn't have 4 hexadecimal digits" $ do
-        runTillEnd P.json "\"ab\\u\"" `shouldBe`
+        run P.json "\"ab\\u\"" `shouldBe`
           Left
             [ DeadEnd 1 6 ExpectedHexDigit
                 [ Located 1 5 InEscaped
@@ -385,7 +385,7 @@ problemsSpec =
                 ]
             ]
 
-        runTillEnd P.json "\"ab\\u1\"" `shouldBe`
+        run P.json "\"ab\\u1\"" `shouldBe`
           Left
             [ DeadEnd 1 7 ExpectedHexDigit
                 [ Located 1 5 InEscaped
@@ -393,7 +393,7 @@ problemsSpec =
                 ]
             ]
 
-        runTillEnd P.json "\"ab\\u12\"" `shouldBe`
+        run P.json "\"ab\\u12\"" `shouldBe`
           Left
             [ DeadEnd 1 8 ExpectedHexDigit
                 [ Located 1 5 InEscaped
@@ -401,7 +401,7 @@ problemsSpec =
                 ]
             ]
 
-        runTillEnd P.json "\"ab\\u123\"" `shouldBe`
+        run P.json "\"ab\\u123\"" `shouldBe`
           Left
             [ DeadEnd 1 9 ExpectedHexDigit
                 [ Located 1 5 InEscaped
