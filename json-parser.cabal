@@ -60,6 +60,7 @@ test-suite tests
   other-modules:
     Json.Internal.ParserSpec
     Json.Internal.Parser2Spec
+    Json.Internal.Parser2.NstJsonTestSuiteSpec
     Json.Internal.PrinterSpec
 
   build-depends:
