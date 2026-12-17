@@ -6,8 +6,8 @@ import qualified Json.Internal.Parser2 as P
 
 import Data.Text (Text)
 import Json.Internal.Json
-import Json.Internal.Parser2 (Problem(..))
-import Parser.Advanced ((|.), DeadEnd(..), Parser, run, end)
+import Json.Internal.Parser2 (Context(..), Problem(..))
+import Parser.Advanced ((|.), DeadEnd(..), Located(..), Parser, run, end)
 import Test.Hspec
 
 
@@ -317,6 +317,97 @@ problemsSpec =
         runTillEnd P.json "1e" `shouldBe` Left (deadEnd 1 3 ExpectedExponentDigit)
         runTillEnd P.json "1e-" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
         runTillEnd P.json "1e+" `shouldBe` Left (deadEnd 1 4 ExpectedExponentDigit)
+
+    describe "with string fails when" $ do
+      it "does not end with a closing quotation mark" $
+        runTillEnd P.json "\"ab" `shouldBe`
+          Left
+            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
+            ]
+
+      it "does not recognize a character" $
+        runTillEnd P.json "\"ab\x19\"" `shouldBe`
+          --
+          -- A better error might indicate that
+          -- \x19 is an unexpected character.
+          --
+          Left
+            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
+            ]
+
+      it "an escape is not followed by a valid character" $
+        runTillEnd P.json "\"\\a\"" `shouldBe`
+          Left
+            [ DeadEnd 1 3 (ExpectedChar '"')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar '\\')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar '/')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'b')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'f')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'n')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'r')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 't')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            , DeadEnd 1 3 (ExpectedChar 'u')
+                [ Located 1 3 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+      it "Unicode escape doesn't have 4 hexadecimal digits" $ do
+        runTillEnd P.json "\"ab\\u\"" `shouldBe`
+          Left
+            [ DeadEnd 1 6 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+        runTillEnd P.json "\"ab\\u1\"" `shouldBe`
+          Left
+            [ DeadEnd 1 7 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+        runTillEnd P.json "\"ab\\u12\"" `shouldBe`
+          Left
+            [ DeadEnd 1 8 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
+
+        runTillEnd P.json "\"ab\\u123\"" `shouldBe`
+          Left
+            [ DeadEnd 1 9 ExpectedHexDigit
+                [ Located 1 5 InEscaped
+                , Located 1 2 InString
+                ]
+            ]
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]

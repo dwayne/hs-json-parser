@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Json.Internal.Parser2
-  ( Parser, Problem(..)
+  ( Parser, Context(..), Problem(..)
   , json, value
   , null, false, true, boolean
   , number
@@ -16,13 +16,18 @@ import qualified Parser.Advanced as P
 
 import Control.Monad ((<$!>))
 import Data.Text (Text)
-import Data.Void (Void)
 import Json.Internal.Json
 import Parser.Advanced ((|>), (|=), (|.), (<|>), Sequence(..), succeed)
 import Prelude hiding (null)
 
 
-type Parser a = P.Parser Void Problem a
+type Parser a = P.Parser Context Problem a
+
+
+data Context
+  = InString
+  | InEscaped
+  deriving (Eq, Show)
 
 
 data Problem
@@ -218,10 +223,12 @@ string =
   --
   succeed id
     |. beginString
-    |= characters
-    |. endString
+    |= P.inContext InString restString
     |> lexeme
   where
+    restString :: Parser Text
+    restString = characters |. endString
+
     beginString :: Parser ()
     beginString = P.chompIf ExpectedOpenQuotationMark (== quotationMarkChar)
 
@@ -245,7 +252,7 @@ string =
       && ch /= reverseSolidusChar
 
     escaped :: Parser Char
-    escaped = escape *> escapeCode
+    escaped = escape *> P.inContext InEscaped escapeCode
 
     escape :: Parser ()
     escape = P.chompIf ExpectedEscape (== '\x5C')
