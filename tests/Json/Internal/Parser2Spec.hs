@@ -22,6 +22,7 @@ spec =
     stringSpec
     arraySpec
     objectSpec
+    valueSpec
 
 
 nullSpec :: Spec
@@ -261,6 +262,22 @@ objectSpec =
 
     it "consumes trailing spaces" $ do
       runTillEnd P.object "{} " `shouldBe` Right []
+
+
+valueSpec :: Spec
+valueSpec =
+  describe "value" $ do
+    it "parses a JSON value" $ do
+      runTillEnd P.value "null" `shouldBe` Right Null
+      runTillEnd P.value "false" `shouldBe` Right (Boolean False)
+      runTillEnd P.value "true" `shouldBe` Right (Boolean True)
+      runTillEnd P.value "123" `shouldBe` Right (Number (Num Plus "123" Nothing Nothing))
+      runTillEnd P.value "\"Hello\"" `shouldBe` Right (String "Hello")
+      runTillEnd P.value "[[], null]" `shouldBe` Right (Array [ Array [], Null ])
+      runTillEnd P.value "{ \"a\": null }" `shouldBe` Right (Object [( "a", Null )])
+
+    it "consumes trailing spaces" $ do
+      runTillEnd P.value "null " `shouldBe` Right Null
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]

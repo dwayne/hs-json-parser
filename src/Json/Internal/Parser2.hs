@@ -2,6 +2,7 @@
 
 module Json.Internal.Parser2
   ( Parser, Problem(..)
+  , json, value
   , null, false, true, boolean
   , number
   , string
@@ -50,6 +51,14 @@ data Problem
 
 
 -- Json
+
+
+json :: Parser Json
+json =
+  succeed id
+    |. ws
+    |= value
+    |. end
 
 
 value :: Parser Json
@@ -411,3 +420,7 @@ ws =
 getChompedText :: Parser a -> Parser Text
 getChompedText =
   (T.copy <$!>) . P.getChompedText
+
+
+end :: Parser ()
+end = P.end ExpectedEnd
