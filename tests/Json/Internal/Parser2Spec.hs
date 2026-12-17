@@ -21,6 +21,7 @@ spec =
     numberSpec
     stringSpec
     arraySpec
+    objectSpec
 
 
 nullSpec :: Spec
@@ -217,29 +218,49 @@ arraySpec =
       runTillEnd P.array "[[[]]]" `shouldBe` Right [ Array [ Array [] ] ]
 
     it "parses heterogeneous arrays" $ do
-      runTillEnd P.array "[ null, false, true, 1, [] ]" `shouldBe`
+      runTillEnd P.array "[ null, false, true, 1, [], {} ]" `shouldBe`
         Right
           [ Null
           , Boolean False
           , Boolean True
           , Number (Num Plus "1" Nothing Nothing)
           , Array []
+          , Object []
           ]
-      --
-      -- TODO: Add once I implement object.
-      --
-      -- runTillEnd P.array "[ null, false, true, 1, [], {} ]" `shouldBe`
-      --   Right
-      --     [ Null
-      --     , Boolean False
-      --     , Boolean True
-      --     , Number (Num Plus "1" Nothing Nothing)
-      --     , Array []
-      --     , Object []
-      --     ]
 
     it "consumes trailing spaces" $ do
       runTillEnd P.array "[] " `shouldBe` Right []
+
+
+objectSpec :: Spec
+objectSpec =
+  describe "object" $ do
+    it "parses the empty object" $ do
+      runTillEnd P.object "{}" `shouldBe` Right []
+      runTillEnd P.object "{ }" `shouldBe` Right []
+
+    it "parses non-empty objects" $ do
+      runTillEnd P.object "{\"a\":null}" `shouldBe` Right [( "a", Null )]
+      runTillEnd P.object "{ \"a\": null }" `shouldBe` Right [( "a", Null )]
+      runTillEnd P.object
+        "{ \"b\": false \
+        \, \"c\": true  \
+        \, \"d\": 5     \
+        \, \"e\": []    \
+        \}              "
+        `shouldBe`
+          Right
+            [ ( "b", Boolean False )
+            , ( "c", Boolean True )
+            , ( "d", Number (Num Plus "5" Nothing Nothing) )
+            , ( "e", Array [] )
+            ]
+
+    it "parses nested objects" $ do
+      runTillEnd P.object "{ \"x\": { \"y\": {} } }" `shouldBe` Right [( "x", Object [( "y", Object [] )] )]
+
+    it "consumes trailing spaces" $ do
+      runTillEnd P.object "{} " `shouldBe` Right []
 
 
 deadEnd :: Int -> Int -> Problem -> [DeadEnd context Problem]

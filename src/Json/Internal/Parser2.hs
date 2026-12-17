@@ -6,6 +6,7 @@ module Json.Internal.Parser2
   , number
   , string
   , array
+  , object
   ) where
 
 import qualified Data.Char as Char
@@ -37,8 +38,12 @@ data Problem
   | ExpectedHexDigit
   | ExpectedChar Char
   | ExpectedLeftSquareBracket
-  | ExpectedArraySeparator
+  | ExpectedElementSeparator
   | ExpectedRightSquareBracket
+  | ExpectedLeftCurlyBracket
+  | ExpectedFieldSeparator
+  | ExpectedNameSeparator
+  | ExpectedRightCurlyBracket
   | ExpectedEnd
   deriving (Eq, Show)
 
@@ -54,6 +59,7 @@ value = P.oneOf
   , Number <$> number
   , String <$> string
   , Array <$> array
+  , Object <$> object
   ]
 
 
@@ -322,17 +328,48 @@ string =
 array :: Parser Array
 array =
   --
-  -- array = begin-array [ value *( value-separator value ) ] end-array
+  -- array = begin-array [ value *( element-separator value ) ] end-array
   --
   lexeme $ P.sequenceOf $
     Sequence
-      { seqStart = P.Token "[" ExpectedLeftSquareBracket
-      , seqSeparator = P.Token "," ExpectedArraySeparator
-      , seqEnd = P.Token "]" ExpectedRightSquareBracket
+      { seqStart = P.Token "[" ExpectedLeftSquareBracket    -- begin-array
+      , seqSeparator = P.Token "," ExpectedElementSeparator -- element-separator
+      , seqEnd = P.Token "]" ExpectedRightSquareBracket     -- end-array
       , seqSpaces = ws
       , seqItem = value
       , seqTrailing = P.Forbidden
       }
+
+
+
+-- Objects
+
+
+object :: Parser Object
+object =
+  --
+  -- object = begin-object [ member *( field-separator member ) ] end-object
+  -- member = string name-separator value
+  --
+  lexeme $ P.sequenceOf $
+    Sequence
+      { seqStart = P.Token "{" ExpectedLeftCurlyBracket   -- begin-object
+      , seqSeparator = P.Token "," ExpectedFieldSeparator -- field-separator
+      , seqEnd = P.Token "}" ExpectedRightCurlyBracket    -- end-object
+      , seqSpaces = ws
+      , seqItem = member
+      , seqTrailing = P.Forbidden
+      }
+  where
+    member :: Parser (Text, Json)
+    member =
+      succeed (,)
+        |= string
+        |. lexeme nameSeparator
+        |= value
+
+    nameSeparator :: Parser ()
+    nameSeparator = P.chompIf ExpectedNameSeparator (== ':')
 
 
 
