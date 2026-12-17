@@ -59,12 +59,12 @@ getFileContents f = TE.decodeUtf8' <$> BS.readFile f
 
 
 yTestCase :: FilePath -> Either UnicodeException Text -> Spec
-yTestCase name (Right content) = it ("parses " ++ name) $ (run P.json content) `shouldSatisfy` isRight
+yTestCase name (Right content) = it ("parses " ++ name) $ run P.json content `shouldSatisfy` isRight
 yTestCase name (Left e) = it name $ unexpectedUtf8DecodeError e
 
 
 nTestCase :: FilePath -> Either UnicodeException Text -> Spec
-nTestCase name (Right content) = it ("does not parse " ++ name) $ (run P.json content) `shouldSatisfy` isLeft
+nTestCase name (Right content) = it ("does not parse " ++ name) $ run P.json content `shouldSatisfy` isLeft
 nTestCase name (Left e) =
   let
     containsOneOf :: FilePath -> [String] -> Bool
