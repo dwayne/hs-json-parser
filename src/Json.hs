@@ -207,7 +207,7 @@ parseFromFile f = do
 
 
 -- | Parse a JSON value from 'Text'.
-parse :: Text -> Either [DeadEnd Context Problem] Json
+parse :: Text -> Either DeadEnds Json
 parse = run P.json
 
 
