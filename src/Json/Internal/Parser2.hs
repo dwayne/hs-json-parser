@@ -29,11 +29,12 @@ data Problem
   = ExpectedNull
   | ExpectedFalse
   | ExpectedTrue
-  | ExpectedToken Text
-  | ExpectedSymbol Text
   | ExpectedZero
   | ExpectedOneToNine
-  | ExpectedDigit
+  | ExpectedDecimalPoint
+  | ExpectedExponentPlus
+  | ExpectedExponentMinus
+  | ExpectedExponentDigit
   | ExpectedOpenQuotationMark
   | ExpectedCloseQuotationMark
   | ExpectedUnescaped
@@ -152,7 +153,7 @@ number =
     fractionalPart :: Parser Text
     fractionalPart =
       succeed id
-        |. symbol "."
+        |. symbol ExpectedDecimalPoint "."
         |= getChompedText oneOrMoreDigits
 
     exponentPart :: Parser (Sign, Text)
@@ -168,19 +169,19 @@ number =
       -- It doesn't matter the problem we give it since it will
       -- NEVER be seen due to the exponentPart being optional.
       --
-      P.chompIf (ExpectedToken "e | E") (\ch -> ch == 'e' || ch == 'E')
+      P.chompIf (ExpectedChar 'e') (\ch -> ch == 'e' || ch == 'E')
 
     exponentSign :: Parser Sign
     exponentSign = minus <|> plus <|> succeed Plus
 
     minus :: Parser Sign
-    minus = Minus <$ symbol "-"
+    minus = Minus <$ symbol ExpectedExponentMinus "-"
 
     plus :: Parser Sign
-    plus = Plus <$ symbol "+"
+    plus = Plus <$ symbol ExpectedExponentPlus "+"
 
     oneOrMoreDigits :: Parser ()
-    oneOrMoreDigits = P.chompOneOrMore ExpectedDigit Char.isDigit
+    oneOrMoreDigits = P.chompOneOrMore ExpectedExponentDigit Char.isDigit
 
 
 
@@ -245,17 +246,18 @@ string =
     escape = P.chompIf ExpectedEscape (== '\x5C')
 
     escapeCode :: Parser Char
-    escapeCode = P.oneOf
-      [ quotationMark
-      , reverseSolidus
-      , solidus
-      , backspace
-      , formFeed
-      , lineFeed
-      , carriageReturn
-      , tab
-      , unicodeEscape
-      ]
+    escapeCode =
+      P.oneOf
+        [ quotationMark
+        , reverseSolidus
+        , solidus
+        , backspace
+        , formFeed
+        , lineFeed
+        , carriageReturn
+        , tab
+        , unicodeEscape
+        ]
 
     quotationMark :: Parser Char
     quotationMark = char quotationMarkChar
@@ -388,8 +390,8 @@ object =
 -- Helpers
 
 
-symbol :: Text -> Parser ()
-symbol t = P.symbol (P.Token t (ExpectedSymbol t))
+symbol :: Problem -> Text -> Parser ()
+symbol x t = P.symbol (P.Token t x)
 
 
 literal :: Problem -> Text -> Parser ()
