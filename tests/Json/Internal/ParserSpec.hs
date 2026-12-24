@@ -337,8 +337,7 @@ problemsSpec =
         run P.json "\"\\a\"" `shouldBe`
           Left
             [ DeadEnd 1 3 ExpectedEscapeCode
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
+                [ Located 1 2 InString
                 ]
             ]
 
@@ -346,32 +345,28 @@ problemsSpec =
         run P.json "\"ab\\u\"" `shouldBe`
           Left
             [ DeadEnd 1 6 ExpectedHexDigit
-                [ Located 1 5 InEscaped
-                , Located 1 2 InString
+                [ Located 1 2 InString
                 ]
             ]
 
         run P.json "\"ab\\u1\"" `shouldBe`
           Left
             [ DeadEnd 1 7 ExpectedHexDigit
-                [ Located 1 5 InEscaped
-                , Located 1 2 InString
+                [ Located 1 2 InString
                 ]
             ]
 
         run P.json "\"ab\\u12\"" `shouldBe`
           Left
             [ DeadEnd 1 8 ExpectedHexDigit
-                [ Located 1 5 InEscaped
-                , Located 1 2 InString
+                [ Located 1 2 InString
                 ]
             ]
 
         run P.json "\"ab\\u123\"" `shouldBe`
           Left
             [ DeadEnd 1 9 ExpectedHexDigit
-                [ Located 1 5 InEscaped
-                , Located 1 2 InString
+                [ Located 1 2 InString
                 ]
             ]
 

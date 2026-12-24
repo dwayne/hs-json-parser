@@ -26,7 +26,6 @@ type Parser a = P.Parser Context Problem a
 
 data Context
   = InString
-  | InEscaped
   deriving (Eq, Show)
 
 
@@ -232,7 +231,7 @@ string =
     quotationMarkChar = '\x22'
 
     escaped :: Parser Char
-    escaped = escape *> P.inContext InEscaped escapeCode
+    escaped = escape *> escapeCode
 
     escape :: Parser ()
     escape = P.chompIf NeverReported (== reverseSolidusChar)
