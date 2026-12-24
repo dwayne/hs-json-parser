@@ -320,7 +320,7 @@ problemsSpec =
       it "does not end with a closing quotation mark" $
         run P.json "\"ab" `shouldBe`
           Left
-            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
+            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 1 InString]
             ]
 
       it "does not recognize a character" $
@@ -330,14 +330,14 @@ problemsSpec =
           -- \x19 is an unexpected character.
           --
           Left
-            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 2 InString]
+            [ DeadEnd 1 4 ExpectedCloseQuotationMark [Located 1 1 InString]
             ]
 
       it "an escape is not followed by a valid character" $
         run P.json "\"\\a\"" `shouldBe`
           Left
             [ DeadEnd 1 3 ExpectedEscapeCode
-                [ Located 1 2 InString
+                [ Located 1 1 InString
                 ]
             ]
 
@@ -345,28 +345,28 @@ problemsSpec =
         run P.json "\"ab\\u\"" `shouldBe`
           Left
             [ DeadEnd 1 6 ExpectedHexDigit
-                [ Located 1 2 InString
+                [ Located 1 1 InString
                 ]
             ]
 
         run P.json "\"ab\\u1\"" `shouldBe`
           Left
             [ DeadEnd 1 7 ExpectedHexDigit
-                [ Located 1 2 InString
+                [ Located 1 1 InString
                 ]
             ]
 
         run P.json "\"ab\\u12\"" `shouldBe`
           Left
             [ DeadEnd 1 8 ExpectedHexDigit
-                [ Located 1 2 InString
+                [ Located 1 1 InString
                 ]
             ]
 
         run P.json "\"ab\\u123\"" `shouldBe`
           Left
             [ DeadEnd 1 9 ExpectedHexDigit
-                [ Located 1 2 InString
+                [ Located 1 1 InString
                 ]
             ]
 

@@ -40,6 +40,9 @@ spec =
       stuck "{\"a\": 1, |}" [ ( [ InObject ], [ ExpectedOpenQuotationMark ] ) ]
 
     describe "locations" $ do
+      it "InString is located at the opening \"" $
+        locations " \"abc" `shouldBe` Left [ [ Located 1 2 InString ] ]
+
       it "InArray is located at the [" $
         locations " [ 1 2]" `shouldBe` Left [ [ Located 1 2 InArray ] ]
 
