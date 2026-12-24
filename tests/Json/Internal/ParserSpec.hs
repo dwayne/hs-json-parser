@@ -336,39 +336,7 @@ problemsSpec =
       it "an escape is not followed by a valid character" $
         run P.json "\"\\a\"" `shouldBe`
           Left
-            [ DeadEnd 1 3 (ExpectedChar '"')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar '\\')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar '/')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar 'b')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar 'f')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar 'n')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar 'r')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar 't')
-                [ Located 1 3 InEscaped
-                , Located 1 2 InString
-                ]
-            , DeadEnd 1 3 (ExpectedChar 'u')
+            [ DeadEnd 1 3 ExpectedEscapeCode
                 [ Located 1 3 InEscaped
                 , Located 1 2 InString
                 ]

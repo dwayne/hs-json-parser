@@ -43,6 +43,7 @@ data Problem
   | ExpectedOpenQuotationMark
   | ExpectedCloseQuotationMark
   | ExpectedUnescaped
+  | ExpectedEscapeCode
   | ExpectedEscape
   | ExpectedHexDigit
   | ExpectedChar Char
@@ -238,6 +239,12 @@ string =
       && ch /= quotationMarkChar
       && ch /= reverseSolidusChar
 
+    quotationMarkChar :: Char
+    quotationMarkChar = '\x22'
+
+    reverseSolidusChar :: Char
+    reverseSolidusChar = '\x5C'
+
     escaped :: Parser Char
     escaped = escape *> P.inContext InEscaped escapeCode
 
@@ -245,58 +252,23 @@ string =
     escape = P.chompIf ExpectedEscape (== '\x5C')
 
     escapeCode :: Parser Char
-    escapeCode =
-      P.oneOf
-        [ quotationMark
-        , reverseSolidus
-        , solidus
-        , backspace
-        , formFeed
-        , lineFeed
-        , carriageReturn
-        , tab
-        , unicodeEscape
-        ]
+    escapeCode = do
+      ch <- P.charIf ExpectedEscapeCode isEscapeCode
+      case ch of
+        'b' -> succeed '\x08' -- backspace
+        'f' -> succeed '\x0C' -- form feed
+        'n' -> succeed '\x0A' -- line feed
+        'r' -> succeed '\x0D' -- carriage return
+        't' -> succeed '\x09' -- tab
+        'u' -> unicodeEscape
+        _   -> succeed ch     -- quotation mark, reverse solidus or solidus
 
-    quotationMark :: Parser Char
-    quotationMark = char quotationMarkChar
-
-    quotationMarkChar :: Char
-    quotationMarkChar = '\x22'
-
-    reverseSolidus :: Parser Char
-    reverseSolidus = char reverseSolidusChar
-
-    reverseSolidusChar :: Char
-    reverseSolidusChar = '\x5C'
-
-    solidus :: Parser Char
-    solidus = char '/'
-
-    backspace :: Parser Char
-    backspace =
-      '\x08' <$ chompChar 'b'
-
-    formFeed :: Parser Char
-    formFeed =
-      '\x0C' <$ chompChar 'f'
-
-    lineFeed :: Parser Char
-    lineFeed =
-      '\x0A' <$ chompChar 'n'
-
-    carriageReturn :: Parser Char
-    carriageReturn =
-      '\x0D' <$ chompChar 'r'
-
-    tab :: Parser Char
-    tab =
-      '\x09' <$ chompChar 't'
+    isEscapeCode :: Char -> Bool
+    isEscapeCode ch = ch `elem` ("bfnrtu\"\\/" :: String)
 
     unicodeEscape :: Parser Char
     unicodeEscape =
       succeed fromCodePoint
-        |. chompChar 'u'
         |= hexDigit
         |= hexDigit
         |= hexDigit
@@ -326,12 +298,6 @@ string =
 
     hexDigit :: Parser Char
     hexDigit = P.charIf ExpectedHexDigit Char.isHexDigit
-
-    char :: Char -> Parser Char
-    char ch = P.charIf (ExpectedChar ch) (== ch)
-
-    chompChar :: Char -> Parser ()
-    chompChar ch = P.chompIf (ExpectedChar ch) (== ch)
 
 
 
