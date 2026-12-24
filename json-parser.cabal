@@ -57,6 +57,7 @@ test-suite tests
 
   other-modules:
     Json.Internal.ParserSpec
+    Json.Internal.Parser.DeadEndsSpec
     Json.Internal.Parser.NstJsonTestSuiteSpec
     Json.Internal.PrinterSpec
 
