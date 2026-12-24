@@ -359,11 +359,12 @@ array =
   --
   lexeme $ P.sequenceOf $
     Sequence
-      { seqStart = P.Token "[" ExpectedLeftSquareBracket    -- begin-array
-      , seqSeparator = P.Token "," ExpectedElementSeparator -- element-separator
-      , seqEnd = P.Token "]" ExpectedRightSquareBracket     -- end-array
+      { seqStart = P.token (P.Token "[" ExpectedLeftSquareBracket)    -- begin-array
+      , seqContext = Nothing
+      , seqSeparator = P.token (P.Token "," ExpectedElementSeparator) -- element-separator
+      , seqEnd = P.token (P.Token "]" ExpectedRightSquareBracket)     -- end-array
       , seqSpaces = ws
-      , seqItem = value
+      , seqItem = const value
       , seqTrailing = P.Forbidden
       }
 
@@ -380,11 +381,12 @@ object =
   --
   lexeme $ P.sequenceOf $
     Sequence
-      { seqStart = P.Token "{" ExpectedLeftCurlyBracket   -- begin-object
-      , seqSeparator = P.Token "," ExpectedFieldSeparator -- field-separator
-      , seqEnd = P.Token "}" ExpectedRightCurlyBracket    -- end-object
+      { seqStart = P.token (P.Token "{" ExpectedLeftCurlyBracket)   -- begin-object
+      , seqContext = Nothing
+      , seqSeparator = P.token (P.Token "," ExpectedFieldSeparator) -- field-separator
+      , seqEnd = P.token (P.Token "}" ExpectedRightCurlyBracket)    -- end-object
       , seqSpaces = ws
-      , seqItem = member
+      , seqItem = const member
       , seqTrailing = P.Forbidden
       }
   where
