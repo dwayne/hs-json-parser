@@ -14,7 +14,7 @@ import qualified Data.Char as Char
 import qualified Data.Text as T
 import qualified Parser.Advanced as P
 
-import Control.Monad ((<$!>))
+import Control.Monad ((<$!>), unless)
 import Data.Text (Text)
 import Json.Internal.Json
 import Parser.Advanced ((|>), (|=), (|.), (<|>), Sequence(..), succeed)
@@ -35,8 +35,7 @@ data Problem
   | ExpectedFalse
   | ExpectedTrue
   | ExpectedLeadingMinus
-  | ExpectedZero
-  | ExpectedOneToNine
+  | ExpectedDigit
   | ExpectedFractionDigit
   | ExpectedExponentPlus
   | ExpectedExponentMinus
@@ -135,23 +134,10 @@ number =
     leadingSign = minus ExpectedLeadingMinus <|> succeed Plus
 
     naturalNumber :: Parser Text
-    naturalNumber = zero <|> positiveNumber
-
-    zero :: Parser Text
-    zero = getChompedText (P.chompIf ExpectedZero (== '0'))
-
-    positiveNumber :: Parser Text
-    positiveNumber =
-      succeed ()
-        |. oneToNine
-        |. zeroOrMoreDigits
-        |> getChompedText
-
-    oneToNine :: Parser ()
-    oneToNine = P.chompIf ExpectedOneToNine isNonZeroDigit
-
-    isNonZeroDigit :: Char -> Bool
-    isNonZeroDigit ch = Char.isDigit ch && ch /= '0'
+    naturalNumber =
+      getChompedText $ do
+        ch <- P.charIf ExpectedDigit Char.isDigit
+        unless (ch == '0') zeroOrMoreDigits
 
     zeroOrMoreDigits :: Parser ()
     zeroOrMoreDigits = P.chompWhile Char.isDigit

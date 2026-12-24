@@ -154,8 +154,7 @@ numberSpec =
     it "does not parse the empty string" $
       runTillEnd P.number "" `shouldBe`
         Left
-          [ DeadEnd 1 1 ExpectedZero []
-          , DeadEnd 1 1 ExpectedOneToNine []
+          [ DeadEnd 1 1 ExpectedDigit []
           ]
 
     it "consumes trailing spaces" $
@@ -303,8 +302,7 @@ problemsSpec =
       it "sign but no digits" $
         run P.json "-" `shouldBe`
           Left
-            [ DeadEnd 1 2 ExpectedZero []
-            , DeadEnd 1 2 ExpectedOneToNine []
+            [ DeadEnd 1 2 ExpectedDigit []
             ]
 
       it "a non-zero number starts with zero" $
