@@ -34,11 +34,8 @@ data Problem
   = ExpectedNull
   | ExpectedFalse
   | ExpectedTrue
-  | ExpectedLeadingMinus
   | ExpectedDigit
   | ExpectedFractionDigit
-  | ExpectedExponentPlus
-  | ExpectedExponentMinus
   | ExpectedExponentDigit
   | ExpectedOpenQuotationMark
   | ExpectedCloseQuotationMark
@@ -132,7 +129,7 @@ number =
     |> lexeme
   where
     leadingSign :: Parser Sign
-    leadingSign = minus ExpectedLeadingMinus <|> succeed Plus
+    leadingSign = sign (== '-')
 
     naturalNumber :: Parser Text
     naturalNumber =
@@ -173,13 +170,13 @@ number =
       P.chompIf (ExpectedChar 'e') (\ch -> ch == 'e' || ch == 'E')
 
     exponentSign :: Parser Sign
-    exponentSign = minus ExpectedExponentMinus <|> plus <|> succeed Plus
+    exponentSign = sign (\ch -> ch == '-' || ch == '+')
 
-    minus :: Problem -> Parser Sign
-    minus x = Minus <$ symbol x "-"
+    sign :: (Char -> Bool) -> Parser Sign
+    sign isSign = toSign <$!> P.getChompedText (P.chompOptional isSign)
 
-    plus :: Parser Sign
-    plus = Plus <$ symbol ExpectedExponentPlus "+"
+    toSign :: Text -> Sign
+    toSign t = if t == "-" then Minus else Plus
 
 
 
@@ -355,10 +352,6 @@ object =
 
 
 -- Helpers
-
-
-symbol :: Problem -> Text -> Parser ()
-symbol x t = P.symbol (P.Token t x)
 
 
 literal :: Problem -> Text -> Parser ()
