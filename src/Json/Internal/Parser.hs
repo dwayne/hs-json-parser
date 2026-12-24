@@ -39,11 +39,8 @@ data Problem
   | ExpectedExponentDigit
   | ExpectedOpenQuotationMark
   | ExpectedCloseQuotationMark
-  | ExpectedUnescaped
   | ExpectedEscapeCode
-  | ExpectedEscape
   | ExpectedHexDigit
-  | ExpectedChar Char
   | ExpectedLeftSquareBracket
   | ExpectedElementSeparator
   | ExpectedRightSquareBracket
@@ -52,6 +49,11 @@ data Problem
   | ExpectedNameSeparator
   | ExpectedRightCurlyBracket
   | ExpectedEnd
+
+  --
+  -- For the optional parts of the grammar. When one fails the parser carries on, so this is never reported.
+  --
+  | NeverReported
   deriving (Eq, Show)
 
 
@@ -147,12 +149,7 @@ number =
         |= getChompedText (P.chompOneOrMore ExpectedFractionDigit Char.isDigit)
 
     decimalPoint :: Parser ()
-    decimalPoint =
-      --
-      -- This doesn't progress when it fails and since the fractional part
-      -- is optional the problem we give it will NEVER be seen.
-      --
-      P.chompIf (ExpectedChar '.') (== '.')
+    decimalPoint = P.chompIf NeverReported (== '.')
 
     exponentPart :: Parser (Sign, Text)
     exponentPart =
@@ -162,12 +159,7 @@ number =
         |= getChompedText (P.chompOneOrMore ExpectedExponentDigit Char.isDigit)
 
     e :: Parser ()
-    e =
-      --
-      -- This doesn't progress when it fails and since the exponent part
-      -- is optional the problem we give it will NEVER be seen.
-      --
-      P.chompIf (ExpectedChar 'e') (\ch -> ch == 'e' || ch == 'E')
+    e = P.chompIf NeverReported (\ch -> ch == 'e' || ch == 'E')
 
     exponentSign :: Parser Sign
     exponentSign = sign (\ch -> ch == '-' || ch == '+')
@@ -227,7 +219,7 @@ string =
     character = unescaped <|> escaped
 
     unescaped :: Parser Char
-    unescaped = P.charIf ExpectedUnescaped isUnescaped
+    unescaped = P.charIf NeverReported isUnescaped
 
     isUnescaped :: Char -> Bool
     isUnescaped ch =
@@ -239,14 +231,14 @@ string =
     quotationMarkChar :: Char
     quotationMarkChar = '\x22'
 
-    reverseSolidusChar :: Char
-    reverseSolidusChar = '\x5C'
-
     escaped :: Parser Char
     escaped = escape *> P.inContext InEscaped escapeCode
 
     escape :: Parser ()
-    escape = P.chompIf ExpectedEscape (== '\x5C')
+    escape = P.chompIf NeverReported (== reverseSolidusChar)
+
+    reverseSolidusChar :: Char
+    reverseSolidusChar = '\x5C'
 
     escapeCode :: Parser Char
     escapeCode = do
