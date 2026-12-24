@@ -26,6 +26,8 @@ type Parser a = P.Parser Context Problem a
 
 data Context
   = InString
+  | InArray
+  | InObject
   deriving (Eq, Show)
 
 
@@ -300,7 +302,7 @@ array =
   lexeme $ P.sequenceOf $
     Sequence
       { seqStart = P.token (P.Token "[" ExpectedLeftSquareBracket)    -- begin-array
-      , seqContext = Nothing
+      , seqContext = Just InArray
       , seqSeparator = P.token (P.Token "," ExpectedElementSeparator) -- element-separator
       , seqEnd = P.token (P.Token "]" ExpectedRightSquareBracket)     -- end-array
       , seqSpaces = ws
@@ -322,7 +324,7 @@ object =
   lexeme $ P.sequenceOf $
     Sequence
       { seqStart = P.token (P.Token "{" ExpectedLeftCurlyBracket)   -- begin-object
-      , seqContext = Nothing
+      , seqContext = Just InObject
       , seqSeparator = P.token (P.Token "," ExpectedFieldSeparator) -- field-separator
       , seqEnd = P.token (P.Token "}" ExpectedRightCurlyBracket)    -- end-object
       , seqSpaces = ws

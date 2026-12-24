@@ -6,7 +6,9 @@ import qualified Data.Text as T
 import qualified Json.Internal.Parser as P
 
 import Data.Bifunctor (first)
+import Data.List (nub)
 import Data.Text (Text)
+import Json.Internal.Json (Json)
 import Json.Internal.Parser (Context(..), Problem(..))
 import Parser.Advanced (DeadEnd(..), Located(..), run)
 import Test.Hspec
@@ -28,6 +30,21 @@ spec =
       stuck "\"abc|" [ ( [ InString ], [ ExpectedCloseQuotationMark ] ) ]
       stuck "\"\\|q\"" [ ( [ InString ], [ ExpectedEscapeCode ] ) ]
       stuck "\"\\u12|\"" [ ( [ InString ], [ ExpectedHexDigit ] ) ]
+
+    describe "arrays" $
+      stuck "[1 |2]" [ ( [ InArray ], [ ExpectedElementSeparator, ExpectedRightSquareBracket ] ) ]
+
+    describe "objects" $ do
+      stuck "{|a: 1}" [ ( [ InObject ], [ ExpectedOpenQuotationMark, ExpectedRightCurlyBracket ] ) ]
+      stuck "{\"a\": 1 |\"b\": 2}" [ ( [ InObject ], [ ExpectedFieldSeparator, ExpectedRightCurlyBracket ] ) ]
+      stuck "{\"a\": 1, |}" [ ( [ InObject ], [ ExpectedOpenQuotationMark ] ) ]
+
+    describe "locations" $ do
+      it "InArray is located at the [" $
+        locations " [ 1 2]" `shouldBe` Left [ [ Located 1 2 InArray ] ]
+
+      it "InObject is located at the {" $
+        locations " { \"a\": 1 2}" `shouldBe` Left [ [ Located 1 2 InObject ] ]
 
 
 aValue :: [Problem]
@@ -62,3 +79,11 @@ stuck markedInput expected =
     in
     first (map simplify) (run P.json input) `shouldBe`
       Left [ ( 1, col, contexts, problem ) | ( contexts, problems ) <- expected, problem <- problems ]
+
+
+--
+-- The different context stacks of the dead ends.
+--
+locations :: Text -> Either [[Located Context]] Json
+locations =
+  first (nub . map deadEndContextStack) . run P.json
