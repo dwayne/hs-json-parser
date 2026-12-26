@@ -31,8 +31,13 @@ spec =
       stuck "\"\\|q\"" [ ( [ InString ], [ ExpectedEscapeCode ] ) ]
       stuck "\"\\u12|\"" [ ( [ InString ], [ ExpectedHexDigit ] ) ]
 
-    describe "arrays" $
+    describe "arrays" $ do
+      stuck "[|x]"
+        [ ( [ InElement 0, InArray ], aValue )
+        , ( [ InArray ], [ ExpectedRightSquareBracket ] )
+        ]
       stuck "[1 |2]" [ ( [ InArray ], [ ExpectedElementSeparator, ExpectedRightSquareBracket ] ) ]
+      stuck "[1, |]" [ ( [ InElement 1, InArray ], aValue ) ]
 
     describe "objects" $ do
       stuck "{|a: 1}" [ ( [ InObject ], [ ExpectedOpenQuotationMark, ExpectedRightCurlyBracket ] ) ]
@@ -45,6 +50,9 @@ spec =
 
       it "InArray is located at the [" $
         locations " [ 1 2]" `shouldBe` Left [ [ Located 1 2 InArray ] ]
+
+      it "InElement is located where the element starts" $
+        locations "[1, -x]" `shouldBe` Left [ [ Located 1 5 (InElement 1), Located 1 1 InArray ] ]
 
       it "InObject is located at the {" $
         locations " { \"a\": 1 2}" `shouldBe` Left [ [ Located 1 2 InObject ] ]

@@ -27,6 +27,7 @@ type Parser a = P.Parser Context Problem a
 data Context
   = InString
   | InArray
+  | InElement Int
   | InObject
   deriving (Eq, Show)
 
@@ -300,9 +301,12 @@ array =
       , seqSeparator = P.token (P.Token "," ExpectedElementSeparator) -- element-separator
       , seqEnd = P.token (P.Token "]" ExpectedRightSquareBracket)     -- end-array
       , seqSpaces = ws
-      , seqItem = const value
+      , seqItem = element
       , seqTrailing = P.Forbidden
       }
+  where
+    element :: Int -> Parser Json
+    element i = P.inContext (InElement i) value
 
 
 
