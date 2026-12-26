@@ -29,6 +29,7 @@ data Context
   | InArray
   | InElement Int
   | InObject
+  | InField Int Text
   deriving (Eq, Show)
 
 
@@ -326,16 +327,16 @@ object =
       , seqSeparator = P.token (P.Token "," ExpectedFieldSeparator) -- field-separator
       , seqEnd = P.token (P.Token "}" ExpectedRightCurlyBracket)    -- end-object
       , seqSpaces = ws
-      , seqItem = const member
+      , seqItem = member
       , seqTrailing = P.Forbidden
       }
   where
-    member :: Parser (Text, Json)
-    member =
-      succeed (,)
-        |= string
-        |. lexeme nameSeparator
-        |= value
+    member :: Int -> Parser (Text, Json)
+    member i =
+      P.inContextFrom (InField i) string $ \name ->
+        succeed ((,) name)
+          |. lexeme nameSeparator
+          |= value
 
     nameSeparator :: Parser ()
     nameSeparator = P.chompIf ExpectedNameSeparator (== ':')

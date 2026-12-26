@@ -41,6 +41,8 @@ spec =
 
     describe "objects" $ do
       stuck "{|a: 1}" [ ( [ InObject ], [ ExpectedOpenQuotationMark, ExpectedRightCurlyBracket ] ) ]
+      stuck "{\"a\" |1}" [ ( [ InField 0 "a", InObject ], [ ExpectedNameSeparator ] ) ]
+      stuck "{\"a\": |}" [ ( [ InField 0 "a", InObject ], aValue ) ]
       stuck "{\"a\": 1 |\"b\": 2}" [ ( [ InObject ], [ ExpectedFieldSeparator, ExpectedRightCurlyBracket ] ) ]
       stuck "{\"a\": 1, |}" [ ( [ InObject ], [ ExpectedOpenQuotationMark ] ) ]
 
@@ -56,6 +58,9 @@ spec =
 
       it "InObject is located at the {" $
         locations " { \"a\": 1 2}" `shouldBe` Left [ [ Located 1 2 InObject ] ]
+
+      it "InField is located where the name starts" $
+        locations "{\"a\": 1, \"b\" 2}" `shouldBe` Left [ [ Located 1 10 (InField 1 "b"), Located 1 1 InObject ] ]
 
 
 aValue :: [Problem]
