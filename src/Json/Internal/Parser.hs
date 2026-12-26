@@ -199,7 +199,7 @@ string =
   --
   -- unescaped = %x20-21 / %x23-5B / %x5D-10FFFF
   --
-  lexeme $ betweenIn InString beginString endString characters
+  lexeme $ P.inBetween InString beginString endString characters
   where
     beginString :: Parser ()
     beginString = P.chompIf ExpectedOpenQuotationMark (== quotationMarkChar)
@@ -339,11 +339,6 @@ object =
 
 
 -- Helpers
-
-
-betweenIn :: Context -> Parser () -> Parser () -> Parser a -> Parser a
-betweenIn context open close p =
-  P.inContextFrom (const context) open (const (p <* close))
 
 
 literal :: Problem -> Text -> Parser ()
