@@ -5,8 +5,9 @@ module Json.Internal.Parser.DeadEndsSpec (spec) where
 import qualified Data.Text as T
 import qualified Json.Internal.Parser as P
 
+import Control.Monad (replicateM)
 import Data.Bifunctor (first)
-import Data.List (nub)
+import Data.List (isSuffixOf, nub, sortOn)
 import Data.Text (Text)
 import Json.Internal.Json (Json)
 import Json.Internal.Parser (Context(..), Problem(..))
@@ -62,6 +63,36 @@ spec =
       it "InField is located where the name starts" $
         locations "{\"a\": 1, \"b\" 2}" `shouldBe` Left [ [ Located 1 10 (InField 1 "b"), Located 1 1 InObject ] ]
 
+    --
+    -- Four facts hold for every input that fails. Error messages rely on them.
+    --
+    -- 1. There is at least one dead end, so there is always something to report.
+    -- 2. The dead ends share one position, so there is one place to point at.
+    -- 3. The context stacks are nested: each one is the end of any longer one.
+    --    So the longest stack has every context. For example, [x] has the stacks
+    --    [InElement 0, InArray] and [InArray].
+    -- 4. None of the problems is NeverReported. If one is, then a part of the
+    --    grammar that was optional no longer is, and it needs its own problem.
+    --
+    describe "every failure" $ do
+      it "has at least one dead end" $
+        failuresWhere null `shouldBe` []
+
+      it "has dead ends that share one position" $
+        let
+          position deadEnd = ( deadEndRow deadEnd, deadEndCol deadEnd )
+        in
+        failuresWhere ((> 1) . length . nub . map position) `shouldBe` []
+
+      it "has nested context stacks" $
+        let
+          nested stacks = and (zipWith isSuffixOf stacks (drop 1 stacks))
+        in
+        failuresWhere (not . nested . sortOn length . map deadEndContextStack) `shouldBe` []
+
+      it "doesn't have NeverReported" $
+        failuresWhere (any ((== NeverReported) . deadEndProblem)) `shouldBe` []
+
 
 aValue :: [Problem]
 aValue =
@@ -103,3 +134,22 @@ stuck markedInput expected =
 locations :: Text -> Either [[Located Context]] Json
 locations =
   first (nub . map deadEndContextStack) . run P.json
+
+
+--
+-- The first 10 inputs that fail with dead ends that satisfy the condition.
+--
+failuresWhere :: ([DeadEnd Context Problem] -> Bool) -> [Text]
+failuresWhere condition =
+  take 10 [ input | input <- inputs, Left deadEnds <- [ run P.json input ], condition deadEnds ]
+
+
+--
+-- Every way to join up to 4 pieces. Most of them aren't valid JSON.
+--
+inputs :: [Text]
+inputs =
+  let
+    pieces = [ "[", "]", "{", "}", ",", ":", "\"a\"", "\"", "\\", "u", "1", "-", ".", "e", "x" ]
+  in
+  [ T.concat chosen | n <- [ 0 .. 4 ], chosen <- replicateM n pieces ]
